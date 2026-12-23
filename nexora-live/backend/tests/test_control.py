@@ -296,3 +296,10 @@ def test_leaderboard_movement(admin, give):
     give("Новый", 100)
     items = admin.get("/api/leaderboard?period=all").json()["items"]
     assert [(i["name"], i["change"]) for i in items] == [("Другой", 1), ("Старый", -1), ("Новый", None)]
+
+
+def test_movement_is_visible_in_a_young_ranking(admin):
+    for name, sum_ in (("А", 3000), ("Б", 1000), ("Б", 5000)):
+        assert admin.post("/api/donations", json={"donor_name": name, "amount_minor": sum_ * 100}).status_code in (200, 201)
+    items = admin.get("/api/leaderboard?period=all").json()["items"]
+    assert [(i["name"], i["change"]) for i in items] == [("Б", 1), ("А", -1)]

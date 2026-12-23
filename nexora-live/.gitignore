@@ -9,3 +9,7 @@ dist/
 .env
 *.tsbuildinfo
 test-results/
+
+.gradle/
+build/
+!/desktop/build/

@@ -1,0 +1,51 @@
+{
+  "name": "nexora-live-desktop",
+  "productName": "NEXORA LIVE",
+  "version": "2.0.0",
+  "private": true,
+  "description": "NEXORA LIVE for Windows",
+  "author": "NEXORA LIVE",
+  "main": "app/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/server-url.test.cjs",
+    "dist": "electron-builder --win nsis --x64",
+    "dist:zip": "electron-builder --win zip --x64",
+    "dist:linux": "node build/dist-linux.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "live.nexora.desktop",
+    "files": [
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "artifactName": "NEXORA-LIVE-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": true,
+      "installerLanguages": [
+        "ru_RU"
+      ],
+      "language": "1049"
+    },
+    "publish": null
+  }
+}

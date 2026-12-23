@@ -1,0 +1,72 @@
+// Windows app check on Linux: the same main process and preload, against the real server.
+// Usage: xvfb-run -a node e2e/desktop.mjs [screenshot-dir]
+import { spawn } from "node:child_process";
+import { mkdtempSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const require = createRequire(import.meta.url);
+const { _electron } = require("playwright");
+
+const root = join(dirname(fileURLToPath(import.meta.url)), ".."), port = 8012, base = `http://127.0.0.1:${port}`, shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+let failed = 0;
+const ok = (n, c, info = "") => { if (!c) failed++; console.log(c ? "  ok  " : " FAIL ", n, c ? "" : info); };
+const serve = () => spawn(join(root, "backend/.venv/bin/python"), [join(root, "e2e/server.py"), String(port)], { stdio: ["ignore", "inherit", "inherit"] });
+const up = async () => { for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 200)); } throw new Error("no server"); };
+let server = serve();
+await up();
+const profile = mkdtempSync(join(tmpdir(), "nexora-desktop-"));
+const start = () => _electron.launch({ executablePath: require(join(root, "desktop/node_modules/electron")), args: [join(root, "desktop"), `--user-data-dir=${profile}`, "--no-sandbox", "--lang=ru"] });
+const settled = async (w, t) => { await w.waitForTimeout(t); };
+let app = await start();
+try {
+  let w = await app.firstWindow();
+  w.setDefaultTimeout(10_000);
+  await w.getByText("Подключение к серверу").waitFor();
+  if (shots) await w.screenshot({ path: join(shots, "50-desktop-setup.png") });
+  await w.getByLabel("Адрес сервера").fill("http://example.com");
+  await w.getByRole("button", { name: "Подключиться" }).click();
+  await w.getByText("Без https можно только").waitFor();
+  ok("plain http to a public address is refused", true);
+  await w.getByLabel("Адрес сервера").fill(`127.0.0.1:${port}`);
+  await w.getByRole("button", { name: "Подключиться" }).click();
+  await w.getByLabel("Название канала").fill("Desktop LIVE");
+  await w.getByLabel("Адрес страницы").fill("desktop-live");
+  await w.getByLabel("Email").fill("pc@example.com");
+  await w.getByLabel("Пароль").fill("very long password");
+  await w.getByRole("button", { name: "Создать канал" }).click();
+  await w.getByText("Донатов ещё не было").waitFor();
+  const me = await w.evaluate(async () => (await fetch("/api/auth/me")).json());
+  ok("the session is registered as a desktop device", me.device.kind === "desktop", JSON.stringify(me.device));
+  const safe = await w.evaluate(() => [typeof require, typeof process, Object.keys(window.nexoraDesktop).sort().join()]);
+  ok("the page has no Node access", safe[0] === "undefined" && safe[1] === "undefined", safe.join());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("command", "pause"));
+  await w.getByRole("button", { name: "Возобновить систему" }).waitFor();
+  ok("the tray command pauses the system", (await w.evaluate(async () => (await fetch("/api/control/state")).json())).control.paused);
+  await settled(w, 600);
+  if (shots) await w.screenshot({ path: join(shots, "51-desktop-paused.png") });
+  await w.evaluate(() => { location.href = "data:text/html,evil"; }).catch(() => undefined);
+  await settled(w, 400);
+  ok("navigation away from the server is blocked", w.url().startsWith(base), w.url());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  ok("closing the window keeps the app in the tray", await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; return !!b && !b.isVisible(); }));
+  await app.evaluate(({ app: a }) => { setTimeout(() => a.quit(), 50); }); 
+  await new Promise((r) => setTimeout(r, 900));
+  app = await start();
+  w = await app.firstWindow();
+  w.setDefaultTimeout(12_000);
+  await w.getByRole("button", { name: "Возобновить систему" }).waitFor();
+  ok("the next start remembers the server and the session", true);
+  server.kill(); await new Promise((r) => setTimeout(r, 600));
+  await w.reload().catch(() => undefined);
+  await w.getByText("Нет связи с сервером").waitFor();
+  ok("a lost server shows a clear screen", true);
+  server = serve(); await up();
+  await w.waitForURL((u) => u.origin === base, { timeout: 15_000 });
+  ok("the app returns by itself when the server is back", true);
+} catch (e) { ok("scenario", false, e.message); }
+finally { await app.close().catch(() => undefined); server.kill(); }
+console.log(failed ? `${failed} failed` : "desktop: all passed");
+process.exit(failed ? 1 : 0);

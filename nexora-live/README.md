@@ -1,6 +1,12 @@
 # NEXORA LIVE
 
-Донаты в тенге, алерты, рейтинг, заказ музыки, цели и конструктор оверлеев для TikTok LIVE.
+Донаты в тенге, алерты, рейтинг, заказ музыки, цели и конструктор оверлеев для TikTok LIVE. Управление с компьютера и телефона.
+
+| Папка | Что это |
+|---|---|
+| `backend`, `frontend` | сервер и веб-панель |
+| `desktop` | приложение для Windows, [сборка](desktop/README.md) |
+| `mobile` | пульт для Android и iOS, [сборка](mobile/README.md) |
 
 ## Запуск на своём компьютере
 
@@ -19,15 +25,21 @@ cd ../backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.
 
 ## Первый эфир
 
-1. **Настройки → Донаты**: вставьте ссылку Kaspi и инструкцию для зрителя.
+1. **Настройки → Донаты**: подтвердите право принимать платежи, вставьте ссылку Kaspi и инструкцию для зрителя.
 2. **Overlay Studio**: скопируйте ссылку сцены и добавьте в OBS как «Браузер» с размером с карточки.
 3. Во вкладке **Алерты** нажмите «Тест в оверлее».
 4. Разместите ссылку `/c/ваш-адрес` в профиле TikTok. С домашнего компьютера она зрителям не откроется: нужен сервер, см. [DEPLOY](docs/DEPLOY.md).
 5. Нажмите **Начать эфир** и подтверждайте заявки, когда видите деньги в Kaspi.
 
+## Подключить телефон
+
+1. Запустите сервер с `--host 0.0.0.0` или на своём домене.
+2. На компьютере откройте **Устройства → Показать QR-код**.
+3. Отсканируйте код в приложении и сверьте 4 цифры на двух экранах.
+
 ## Документы
 
-[Продукт](docs/PRODUCT_SPEC.md) · [Архитектура](docs/ARCHITECTURE.md) · [Kaspi](docs/KASPI.md) · [Развёртывание](docs/DEPLOY.md) · [План](docs/ROADMAP.md)
+[Продукт](docs/PRODUCT_SPEC.md) · [Архитектура](docs/ARCHITECTURE.md) · [Kaspi](docs/KASPI.md) · [Развёртывание](docs/DEPLOY.md) · [План](docs/ROADMAP.md) · [Переход на 2.0](docs/MIGRATION_2.0.md)
 
 ## Тесты
 
@@ -36,6 +48,9 @@ cd backend && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python 
 NEXORA_TEST_DATABASE_URL=postgresql+asyncpg://user@localhost/nexora_test .venv/bin/python -m pytest  # база будет очищена
 cd frontend && npm test
 node e2e/run.mjs   # весь сценарий в браузере; нужны собранный frontend и Playwright
+xvfb-run -a node e2e/desktop.mjs                                  # приложение для Windows
+(cd mobile && npx expo export -p web) && node e2e/mobile.mjs mobile/dist  # пульт рядом с панелью
+gradle -p mobile/modules/kaspi-monitor/parser-tests test          # разбор уведомлений Kaspi
 ```
 
 Забыли пароль: `cd backend && .venv/bin/python -m nexora.cli reset-password email@example.com`.

@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <application>
+    <!-- Works only after the user grants notification access in system settings. -->
+    <service
+      android:name=".KaspiListener"
+      android:exported="true"
+      android:label="NEXORA Kaspi Monitor"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.service.notification.default_filter_types"
+        android:value="conversations|alerting|silent" />
+    </service>
+  </application>
+</manifest>

@@ -48,6 +48,9 @@ async def top(db: AsyncSession, ch: Channel, period: str, limit: int = 10) -> li
                Donation.donor_key.in_([r[0] for r in rows]))
         .order_by(Donation.confirmed_at))).all())
     # Movement is computed, not stored, so every screen shows the same arrow.
-    before = {r[0]: i for i, r in enumerate(await _ranked(db, ch, [*cond, Donation.confirmed_at < now() - MOVE_WINDOW], 500), 1)}
+    old = await _ranked(db, ch, [*cond, Donation.confirmed_at < now() - MOVE_WINDOW], 500)
+    if not old:  # a ranking younger than the window: compare with the moment before the latest donation
+        old = await _ranked(db, ch, [*cond, Donation.confirmed_at < max(r[3] for r in rows)], 500)
+    before = {r[0]: i for i, r in enumerate(old, 1)}
     return [{"change": before[k] - i if k in before else None, "rank": i, "key": k, "name": names[k], "total_minor": int(t), "count": n}
             for i, (k, t, n, _) in enumerate(rows, 1)]

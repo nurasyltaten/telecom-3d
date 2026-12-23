@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'">
+<title>NEXORA LIVE</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: radial-gradient(900px 500px at 80% -10%, #c8ff4d14, transparent), #0b0d10; color: #f2f4f7; font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  main { width: min(400px, calc(100% - 48px)); }
+  img { width: 52px; } h1 { font-size: 27px; line-height: 1.2; margin: 22px 0 8px; } p { color: #a0a9b8; margin: 0 0 26px; }
+  label { display: block; font-weight: 600; margin-bottom: 7px; }
+  input { box-sizing: border-box; width: 100%; height: 46px; padding: 0 14px; border-radius: 11px; border: 1px solid #ffffff26; background: #0b0d10; color: inherit; font: inherit; }
+  input:focus { outline: none; border-color: #c8ff4d; box-shadow: 0 0 0 3px #c8ff4d22; }
+  button { width: 100%; height: 48px; margin-top: 16px; border: 0; border-radius: 11px; background: #c8ff4d; color: #0b0d10; font: inherit; font-weight: 600; cursor: pointer; } button:disabled { opacity: .5; }
+  #error { color: #ff7a7a; margin: 12px 0 0; }
+</style>
+<main>
+  <img src="icon.png" alt="">
+  <h1 id="title">Подключение к серверу</h1>
+  <p id="text">Введите адрес, где работает ваш NEXORA LIVE.</p>
+  <form><label for="a">Адрес сервера</label><input id="a" placeholder="https://live.example.com" autocomplete="off" spellcheck="false" autofocus required><button>Подключиться</button><div id="error" role="alert"></div></form>
+</main>
+<script src="setup.js"></script>
+</html>
