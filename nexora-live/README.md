@@ -1,0 +1,41 @@
+# NEXORA LIVE
+
+Донаты в тенге, алерты, рейтинг, заказ музыки, цели и конструктор оверлеев для TikTok LIVE.
+
+## Запуск на своём компьютере
+
+Нужны Python 3.12+ и Node 22+.
+
+```bash
+cd nexora-live/frontend && npm ci && npm run build
+cd ../backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/alembic upgrade head
+.venv/bin/uvicorn nexora.main:app --port 8000 --no-access-log
+```
+
+На Windows вместо `.venv/bin/` пишите `.venv\Scripts\`. Откройте http://localhost:8000 и создайте канал. Первый аккаунт создаётся свободно, затем регистрация закрывается.
+
+Для разработки интерфейса запустите рядом `npm run dev` в `frontend` и откройте http://localhost:5173.
+
+## Первый эфир
+
+1. **Настройки → Донаты**: вставьте ссылку Kaspi и инструкцию для зрителя.
+2. **Overlay Studio**: скопируйте ссылку сцены и добавьте в OBS как «Браузер» с размером с карточки.
+3. Во вкладке **Алерты** нажмите «Тест в оверлее».
+4. Разместите ссылку `/c/ваш-адрес` в профиле TikTok. С домашнего компьютера она зрителям не откроется: нужен сервер, см. [DEPLOY](docs/DEPLOY.md).
+5. Нажмите **Начать эфир** и подтверждайте заявки, когда видите деньги в Kaspi.
+
+## Документы
+
+[Продукт](docs/PRODUCT_SPEC.md) · [Архитектура](docs/ARCHITECTURE.md) · [Kaspi](docs/KASPI.md) · [Развёртывание](docs/DEPLOY.md) · [План](docs/ROADMAP.md)
+
+## Тесты
+
+```bash
+cd backend && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest
+NEXORA_TEST_DATABASE_URL=postgresql+asyncpg://user@localhost/nexora_test .venv/bin/python -m pytest  # база будет очищена
+cd frontend && npm test
+node e2e/run.mjs   # весь сценарий в браузере; нужны собранный frontend и Playwright
+```
+
+Забыли пароль: `cd backend && .venv/bin/python -m nexora.cli reset-password email@example.com`.
