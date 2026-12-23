@@ -14,6 +14,7 @@ const F = {
 const abs: CSSProperties = { position: "absolute", left: "50%", top: "50%" };
 const center: CSSProperties = { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" };
 const fit = (text: string, max: number, room: number) => Math.min(max, room / Math.max(1, text.length));
+const plus = (minor: number) => `+\u00a0${money(minor)}`;
 const pop: Transition = { type: "spring", stiffness: 260, damping: 17 };
 
 function Message({ text, size, u, style, delay }: { text: string; size: number; u: number; style?: CSSProperties; delay: number }) {
@@ -26,8 +27,15 @@ function Message({ text, size, u, style, delay }: { text: string; size: number; 
   );
 }
 
+function Kicker({ u, color, delay, font = F.ui, left }: { u: number; color: string; delay: number; font?: string; left?: boolean }) {
+  return (
+    <motion.div initial={{ opacity: 0, letterSpacing: "0.02em" }} animate={{ opacity: 1, letterSpacing: "0.2em" }} transition={{ delay, duration: 0.7, ease: "easeOut" }}
+      style={{ fontFamily: font, fontWeight: 600, fontSize: 2.5 * u, lineHeight: 1.6, color, whiteSpace: "nowrap", marginRight: left ? 0 : "-0.2em" }}>НОВЫЙ ДОНАТ</motion.div>
+  );
+}
+
 function Neon({ a: { donation: d, intensity }, u }: P) {
-  const W = 88 * u, H = 44 * u, sum = money(d.amount_minor);
+  const W = 88 * u, H = 44 * u, sum = plus(d.amount_minor);
   const glow = (c: string) => `0 0 ${0.6 * u}px ${c}, 0 0 ${2 * u}px ${c}, 0 0 ${5 * u}px ${c}88`;
   return (
     <>
@@ -43,6 +51,7 @@ function Neon({ a: { donation: d, intensity }, u }: P) {
         ))}
       </svg>
       <div style={center}>
+        <Kicker u={u} color="#8ff7dd" delay={0.45} />
         {/* A tube that flickers before it catches. */}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.15, 1, 0.4, 1] }} transition={{ duration: 0.6, delay: 0.5 }}
           style={{ fontFamily: safeFont(d.donor_name, F.display), fontWeight: 600, fontSize: fit(d.donor_name, 6, 100) * u, color: "#eafffa", textShadow: glow("#39ffce") }}>{d.donor_name}</motion.div>
@@ -69,7 +78,7 @@ function Glitch({ children, style, u }: { children: string; style: CSSProperties
 }
 
 function Cyber({ a: { donation: d, intensity }, u }: P) {
-  const sum = money(d.amount_minor);
+  const sum = plus(d.amount_minor);
   const cut = `polygon(${3 * u}px 0, 100% 0, 100% calc(100% - ${3 * u}px), calc(100% - ${3 * u}px) 100%, 0 100%, 0 ${3 * u}px)`;
   return (
     <motion.div style={{ position: "absolute", inset: 0 }} animate={{ x: [0, -2, 2, -1.2, 0.6, 0].map((v) => v * u * intensity), y: [0, 1.2, -1.4, 0.8, -0.4, 0].map((v) => v * u * intensity) }} transition={{ duration: 0.45, delay: 0.08 }}>
@@ -80,6 +89,7 @@ function Cyber({ a: { donation: d, intensity }, u }: P) {
       <div style={center}>
         <motion.div initial={{ scaleX: 0, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ delay: 0.2, duration: 0.22, ease: "easeOut" }} style={{ position: "relative", clipPath: cut, background: "#fff04a", padding: 0.5 * u }}>
           <div style={{ clipPath: cut, background: "repeating-linear-gradient(0deg, #0b0b0ff5 0 3px, #15151bf5 3px 5px)", padding: `${4 * u}px ${7 * u}px`, minWidth: 66 * u }}>
+            <Kicker u={u} color="#fff04a" delay={0.25} font={F.mono} />
             <Glitch u={u} style={{ fontFamily: safeFont(d.donor_name, F.mono), fontWeight: 700, fontSize: fit(d.donor_name, 5.6, 122) * u, color: "#fff" }}>{d.donor_name}</Glitch>
             <Glitch u={u} style={{ fontFamily: F.display, fontWeight: 900, fontSize: fit(sum, 12, 98) * u, lineHeight: 1.2, color: "#fff04a", letterSpacing: "-.03em" }}>{sum}</Glitch>
           </div>
@@ -97,7 +107,7 @@ function Cyber({ a: { donation: d, intensity }, u }: P) {
 const gold: CSSProperties = { backgroundImage: "linear-gradient(100deg, #b9771e 0%, #ffe9a8 22%, #ffc857 40%, #fffbe9 50%, #ffc857 60%, #ffe9a8 78%, #b9771e 100%)", backgroundSize: "220% 100%", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
 
 function Royal({ a: { donation: d, intensity }, u }: P) {
-  const sum = money(d.amount_minor), R = 120 * u;
+  const sum = plus(d.amount_minor), R = 120 * u;
   return (
     <>
       <motion.div style={{ ...abs, width: R, height: R, marginLeft: -R / 2, marginTop: -R / 2, borderRadius: "50%", background: "repeating-conic-gradient(#ffc85766 0 7deg, transparent 7deg 20deg)", WebkitMaskImage: "radial-gradient(circle, #000 10%, transparent 62%)", maskImage: "radial-gradient(circle, #000 10%, transparent 62%)" }}
@@ -111,6 +121,7 @@ function Royal({ a: { donation: d, intensity }, u }: P) {
           {[[6, 18, 5], [60, 6, 6], [114, 18, 5]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#fff1bf" />)}
           <path d="m60 34 7 9-7 9-7-9z" fill="#c3203f" /><circle cx="34" cy="48" r="3.6" fill="#1f8a70" /><circle cx="86" cy="48" r="3.6" fill="#1f8a70" />
         </motion.svg>
+        <Kicker u={u} color="#ffc857" delay={0.5} />
         <motion.div initial={{ opacity: 0, y: 2 * u }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65, duration: 0.6 }} style={{ fontFamily: safeFont(d.donor_name, F.serif), fontWeight: 700, fontStyle: "italic", fontSize: fit(d.donor_name, 7, 150) * u, color: "#fff3d0", marginTop: 1.4 * u, textShadow: `0 ${0.3 * u}px ${1.4 * u}px #000` }}>{d.donor_name}</motion.div>
         <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.85, duration: 0.7 }} style={{ width: 46 * u, height: 0.35 * u, margin: `${1.2 * u}px 0`, background: "linear-gradient(90deg, transparent, #ffc857, transparent)" }} />
         <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...pop, delay: 0.9 }}>
@@ -123,7 +134,7 @@ function Royal({ a: { donation: d, intensity }, u }: P) {
 }
 
 function Portal({ a: { donation: d, intensity }, u }: P) {
-  const sum = money(d.amount_minor);
+  const sum = plus(d.amount_minor);
   /* Rings stay inside the box: 100u is its full width. */
   const ring = (size: number, bg: string, spin: number, delay: number, thick: number) => (
     <motion.div style={{ ...abs, width: size * u, height: size * u, marginLeft: (-size * u) / 2, marginTop: (-size * u) / 2, scaleY: 0.62 }} initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.12, 1], opacity: 1 }} transition={{ duration: 1, delay, ease: "easeOut" }}>
@@ -138,6 +149,7 @@ function Portal({ a: { donation: d, intensity }, u }: P) {
       <div style={center}>
         {/* Text arrives from the depth of the portal. */}
         <motion.div initial={{ scale: 0.05, opacity: 0, filter: "blur(12px)" }} animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }} transition={{ delay: 0.85, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}>
+          <Kicker u={u} color="#b9a9ff" delay={0.9} />
           <div style={{ fontFamily: F.ui, fontWeight: 600, fontSize: fit(d.donor_name, 5.8, 108) * u, color: "#e6e0ff" }}>{d.donor_name}</div>
           <div style={{ fontFamily: F.display, fontWeight: 700, fontSize: fit(sum, 10.5, 84) * u, lineHeight: 1.25, backgroundImage: "linear-gradient(90deg, #a9e6ff, #fff 45%, #ffb9ee)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: `drop-shadow(0 0 ${2.4 * u}px #8f7bff)` }}>{sum}</div>
         </motion.div>
@@ -148,7 +160,7 @@ function Portal({ a: { donation: d, intensity }, u }: P) {
 }
 
 function Minimal({ a: { donation: d }, u }: P) {
-  const sum = money(d.amount_minor), initial = [...d.donor_name][0]?.toUpperCase();
+  const sum = plus(d.amount_minor), initial = [...d.donor_name][0]?.toUpperCase();
   return (
     <div style={center}>
       <motion.div initial={{ opacity: 0, y: 6 * u, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
@@ -157,6 +169,7 @@ function Minimal({ a: { donation: d }, u }: P) {
         <div style={{ display: "flex", alignItems: "center", gap: 3.4 * u, textAlign: "left" }}>
           <div style={{ width: 13 * u, height: 13 * u, flex: "none", borderRadius: 3.6 * u, background: "#c8ff4d", color: "#0b0d10", display: "grid", placeItems: "center", fontFamily: safeFont(initial ?? "", F.display), fontWeight: 700, fontSize: 5.6 * u }}>{initial}</div>
           <div style={{ minWidth: 0 }}>
+            <Kicker u={u} color="#c8ff4d" delay={0.3} left />
             <div style={{ fontFamily: F.ui, fontWeight: 500, fontSize: fit(d.donor_name, 4.4, 116) * u, color: "#c3cad5" }}>{d.donor_name}</div>
             <div style={{ fontFamily: F.display, fontWeight: 600, fontSize: fit(sum, 8, 90) * u, lineHeight: 1.2, color: "#fff", letterSpacing: "-.02em" }}>{sum}</div>
           </div>

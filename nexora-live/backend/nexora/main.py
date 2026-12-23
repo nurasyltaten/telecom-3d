@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select, text
 
 from . import log as logsetup
-from .api import admin, auth, integrations, public, ws
+from .api import admin, auth, control, integrations, pairing, public, ws
 from .api.deps import origin_ok
 from .config import get_config
 from .db import Session, commit, engine
@@ -68,7 +68,7 @@ async def lifespan(_: FastAPI):
 prod = cfg.env == "production"
 app = FastAPI(title="NEXORA LIVE", lifespan=lifespan, docs_url=None if prod else "/api/docs", redoc_url=None,
               openapi_url=None if prod else "/api/openapi.json")
-for r in (auth, admin, integrations, public, ws):
+for r in (auth, admin, control, pairing, integrations, public, ws):
     app.include_router(r.router)
 
 

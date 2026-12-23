@@ -43,7 +43,14 @@ class In(BaseModel):
 
 
 # --- auth -------------------------------------------------------------------
+class DeviceInfo(In):
+    kind: Literal["browser", "desktop", "mobile"] = "browser"
+    name: _text(60) = ""
+    platform: Literal["windows", "android", "ios", "macos", "linux", "other"] = "other"
+
+
 class Register(In):
+    device: DeviceInfo | None = None
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
     channel_name: _text(60, 1)
@@ -56,6 +63,7 @@ class Register(In):
 
 
 class Login(In):
+    device: DeviceInfo | None = None
     email: str = Field(max_length=254)
     password: str = Field(max_length=128)
 
@@ -96,6 +104,7 @@ class AlertTier(In):
 
 
 class AlertSettings(In):
+    enabled: bool = True
     volume: float = Field(0.7, ge=0, le=1)
     tiers: list[AlertTier] = Field([
         AlertTier(min_amount_minor=0, style="minimal", sound="chime", duration_ms=5000),
@@ -281,6 +290,96 @@ class KaspiPayIn(In):
     def _ips(cls, v: list[str]) -> list[str]:
         import ipaddress
         return [str(ipaddress.ip_network(i.strip(), strict=False)) for i in v]
+
+
+# --- devices and remote control ---------------------------------------------
+Secret = Annotated[str, Field(min_length=20, max_length=64, pattern=r"^[0-9A-Za-z_-]+$")]
+
+
+class PairClaim(In):
+    secret: Secret
+    name: _text(60, 1)
+    platform: Literal["android", "ios", "other"]
+
+
+class PairPoll(In):
+    claim: Secret
+
+
+class MonitorStatus(In):
+    listening: bool
+
+
+class SignalIn(In):
+    """Only parsed fields: the notification text (it may show a balance) stays on the phone."""
+
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    amount_minor: Amount
+    sender_name: _text(60) = ""
+    posted_at: datetime
+
+    @field_validator("posted_at")
+    @classmethod
+    def _aware(cls, v: datetime) -> datetime:
+        if v.tzinfo is None:
+            raise ValueError("Нужно время с часовым поясом")
+        return v
+
+
+class NoArgs(In):
+    pass
+
+
+class IdArg(In):
+    id: Id
+
+
+class PausedArg(In):
+    paused: bool
+
+
+class VolumeArg(In):
+    volume: int = Field(ge=0, le=100)
+
+
+class EnabledArg(In):
+    enabled: bool
+
+
+class OverlayArg(IdArg, EnabledArg):
+    pass
+
+
+class GoalArg(GoalIn):
+    id: Id | None = None
+
+
+class DonationArg(IdArg, DonationConfirm):
+    pass
+
+
+class SignalConfirm(In):
+    """Either an existing request to confirm, or who to credit."""
+
+    id: Id
+    donation_id: Id | None = None
+    donor_name: _text(40) = ""
+    anonymous: bool = False
+    amount_minor: Amount | None = None
+    receipt: str | None = Field(None, pattern=r"^[0-9A-Za-z-]{3,40}$")
+    checked_in_kaspi: Literal[True]  # the streamer saw the money in the bank's own app
+
+    @model_validator(mode="after")
+    def _who(self):
+        if not self.donation_id and not self.anonymous and not self.donor_name:
+            raise ValueError("Укажите имя или выберите анонимный донат")
+        return self
+
+
+class CommandIn(In):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    kind: str = Field(max_length=24)
+    args: dict = Field(default_factory=dict)
 
 
 class Page(BaseModel):

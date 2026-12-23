@@ -30,7 +30,7 @@ describe("alerts", () => {
     expect([0, 999, 1000, 4999, 5000, 9e9].map((a) => tierFor(a, t).tier.min_amount_minor)).toEqual([0, 0, 1000, 1000, 5000, 5000]);
   });
   it("replays only donations missed while disconnected, in order, once", () => {
-    const d = (id: string, at: string) => ({ id, donor_name: "a", message: "", amount_minor: 1, confirmed_at: `2026-01-01T12:0${at}:00Z` });
+    const d = (id: string, at: string) => ({ id, donor_name: "a", message: "", amount_minor: 1, confirmed_at: `2026-01-01T12:0${at}:00Z`, aired_at: `2026-01-01T12:0${at}:00Z` });
     const s = new SeenDonations();
     s.begin("2026-01-01T12:02:00Z", [d("old", "1")]);
     expect(s.take(d("live", "3"))).toBe(true);

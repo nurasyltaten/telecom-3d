@@ -5,6 +5,7 @@ import { AlertStage } from "../alerts/AlertStage";
 import { STYLE_NAMES, type Alert } from "../alerts/logic";
 import { Logo } from "../app/Shell";
 import { api, ApiError } from "../lib/api";
+import { desktop, deviceInfo } from "../lib/device";
 import type { AlertStyle } from "../lib/types";
 import { Button, Text } from "../ui";
 
@@ -26,7 +27,7 @@ export default function Auth() {
   const submit = async () => {
     setBusy(true); setError(null);
     try {
-      await api.post(reg ? "/auth/register" : "/auth/login", reg ? f : { email: f.email, password: f.password });
+      await api.post(reg ? "/auth/register" : "/auth/login", { ...(reg ? f : { email: f.email, password: f.password }), device: deviceInfo() });
       qc.clear();
       go("/app", { replace: true });
     } catch (e) { setError(e as ApiError); } finally { setBusy(false); }
@@ -46,6 +47,7 @@ export default function Auth() {
           {error && !Object.keys(error.fields).length && <p role="alert" className="rounded-xl bg-danger/12 px-4 py-3 text-[14.5px] text-danger">{error.message}</p>}
           <Button type="submit" variant="primary" size="lg" className="w-full" busy={busy}>{reg ? "Создать канал" : "Войти"}</Button>
           {open && <button type="button" className="w-full text-center text-[14.5px] text-muted hover:text-ink" onClick={() => { setMode(reg ? "login" : "register"); setError(null); }}>{reg ? "Уже есть аккаунт? Войти" : "Создать новый канал"}</button>}
+          {desktop && <button type="button" className="w-full text-center text-[14.5px] text-muted hover:text-ink" onClick={() => desktop!.changeServer()}>Сервер: {location.host}. Сменить</button>}
         </form>
       </div>
       <div className="relative hidden place-items-center overflow-hidden border-l border-white/[.07] bg-[#0e1115] lg:grid"><Reel /></div>

@@ -13,7 +13,7 @@ def test_admin_routes_require_session(client):
     open_ = {"/api/health", "/api/auth/status", "/api/auth/register", "/api/auth/login"}
     checked = 0
     for path, methods in client.get("/api/openapi.json").json()["paths"].items():
-        if path in open_ or path.startswith(("/api/public", "/api/overlay/")) or path.endswith("/{key}"):
+        if path in open_ or path.startswith(("/api/public", "/api/overlay/", "/api/pair/phone/")) or path.endswith("/{key}"):
             continue
         for m in methods:
             url = path.replace("{id}", "0" * 32).replace("{action}", "approve")

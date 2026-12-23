@@ -12,7 +12,7 @@ from ..models import Channel, Integration
 from ..realtime.hub import hub
 from ..realtime.limiter import client_ip
 from ..schemas import KaspiPayIn, iso
-from ..services import kaspi
+from ..services import donations, kaspi
 from ..services.auth import sha
 from .deps import Admin, Db
 
@@ -39,6 +39,8 @@ async def configure(body: KaspiPayIn, ctx: Admin, db: Db):
     if not i:
         i = Integration(channel_id=ctx.channel.id, kind=kaspi_pay.KIND, config={})
         db.add(i)
+    if body.enabled:
+        donations.require_operator(ctx.channel)
     if body.enabled and not i.key_hash:
         raise DomainError("no_key", "Сначала создайте адрес для Kaspi", 422)
     if body.enabled and not body.allowed_ips:

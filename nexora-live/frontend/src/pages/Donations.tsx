@@ -6,6 +6,8 @@ import { useSearchParams } from "react-router-dom";
 import { useAction } from "../app/live";
 import { api } from "../lib/api";
 import { dateTime, money, parseTenge } from "../lib/format";
+import { Operator } from "../app/Operator";
+import { Signals } from "../app/Signals";
 import type { Donation, Paged } from "../lib/types";
 import { Badge, Button, Empty, Load, Modal, Note, PageHead, Panel, Segmented, Skeleton, Text, Toggle, useConfirm } from "../ui";
 
@@ -31,6 +33,7 @@ export default function Donations() {
         <a href={`/api/donations/export.csv?${filter}`} className="inline-flex h-[42px] items-center gap-2 rounded-[11px] border border-white/10 bg-white/[.07] px-4 text-[15px] hover:bg-white/[.12]"><Download size={16} />CSV</a>
         <Button variant="primary" icon={<Plus size={17} />} onClick={() => setDialog({ kind: "add" })}>Добавить донат</Button>
       </PageHead>
+      <div className="mb-5 space-y-5 empty:hidden"><Operator onlyMissing /><Signals /></div>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Segmented label="Статус" value={status} onChange={(s) => { setParams(s ? { status: s } : {}, { replace: true }); setPage(0); }} options={[["", "Все"], ["pending", "Ждут"], ["confirmed", "Подтверждены"], ["held", "Алерт удержан"], ["rejected", "Отклонены"], ["reversed", "Отменены"], ["expired", "Истекли"]]} />
         <label className="relative min-w-[220px] flex-1 sm:max-w-[320px]"><span className="sr-only">Поиск</span><Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" /><input className="field pl-10" type="search" placeholder="Имя, код или квитанция" value={typed} maxLength={60} onChange={(e) => setTyped(e.target.value)} /></label>
@@ -44,14 +47,14 @@ export default function Donations() {
               return (
                 <motion.li key={d.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4 hover:bg-white/[.02]">
                   <div className="min-w-[200px] flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><span className="font-medium [overflow-wrap:anywhere]">{d.donor_name}</span><Badge tone={tone}>{label}</Badge>{d.alert_held && <Badge tone="info">Алерт удержан</Badge>}</div>
+                    <div className="flex flex-wrap items-center gap-2"><span className="font-medium [overflow-wrap:anywhere]">{d.donor_name}</span><Badge tone={tone}>{label}</Badge>{d.alert_paused && <Badge tone="info">Алерт ждёт конца паузы</Badge>}{d.alert_held && <Badge tone="info">Алерт удержан</Badge>}</div>
                     {d.message && <p className="mt-1 text-[14.5px] text-muted [overflow-wrap:anywhere]">{d.message}</p>}
                     <p className="num mt-1 text-[13.5px] text-faint">Код {d.code}, {dateTime(d.confirmed_at ?? d.created_at)}{d.provider && `, ${PROVIDER[d.provider] ?? d.provider}`}{d.external_id && `, № ${d.external_id}`}</p>
                   </div>
                   <div className="num text-lg font-semibold">{money(d.amount_minor)}</div>
                   <div className="flex gap-1.5">
                     {(d.status === "pending" || d.status === "expired") && <><Button size="sm" variant="primary" icon={<Check size={16} />} onClick={() => setDialog({ kind: "confirm", d })}>Подтвердить</Button><Button size="sm" aria-label="Отклонить" title="Отклонить" icon={<X size={16} />} onClick={() => setDialog({ kind: "reject", d })} /></>}
-                    {d.status === "confirmed" && <Button size="sm" busy={alert.isPending && alert.variables?.id === d.id} variant={d.alert_held ? "primary" : "default"} icon={<Sparkles size={15} />} onClick={() => alert.mutate(d)}>{d.alert_held ? "Показать" : "Повторить алерт"}</Button>}
+                    {d.status === "confirmed" && <Button size="sm" busy={alert.isPending && alert.variables?.id === d.id} disabled={d.alert_paused} variant={d.alert_held ? "primary" : "default"} icon={<Sparkles size={15} />} onClick={() => alert.mutate(d)}>{d.alert_held ? "Показать" : "Повторить алерт"}</Button>}
                     {d.status === "confirmed" && <Button size="sm" variant="ghost" aria-label="Отменить донат" title="Отменить донат" icon={<RotateCcw size={16} />} onClick={() => setDialog({ kind: "reverse", d })} />}
                     <Button size="sm" variant="ghost" aria-label="Изменить имя и сообщение" title="Изменить" icon={<Pencil size={15} />} onClick={() => setDialog({ kind: "edit", d })} />
                     <Button size="sm" variant="ghost" aria-label="История операций" title="История" icon={<History size={16} />} onClick={() => setDialog({ kind: "history", d })} />

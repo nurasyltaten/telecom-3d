@@ -19,6 +19,8 @@ const Studio = lazy(() => import("../pages/Studio"));
 const Goals = lazy(() => import("../pages/Goals"));
 const Analytics = lazy(() => import("../pages/Analytics"));
 const Settings = lazy(() => import("../pages/Settings"));
+const Devices = lazy(() => import("../pages/Devices"));
+const Pair = lazy(() => import("../pages/Pair"));
 const Integrations = lazy(() => import("../pages/Integrations"));
 
 const wait = (n: ReactNode) => <Suspense fallback={<Skeleton className="h-64" />}>{n}</Suspense>;
@@ -46,6 +48,7 @@ const router = createBrowserRouter([
   { element: <Root />, errorElement: <Crash />, children: [
     { path: "/", element: <Navigate to="/app" replace /> },
     { path: "/login", element: <Auth /> },
+    { path: "/pair", element: <Pair /> },
     { path: "/c/:slug", element: <Viewer /> },
     { path: "/app", element: <Shell />, children: [
       { index: true, element: wait(<Overview />) },
@@ -57,6 +60,7 @@ const router = createBrowserRouter([
       { path: "goals", element: wait(<Goals />) },
       { path: "analytics", element: wait(<Analytics />) },
       { path: "settings", element: wait(<Settings />) },
+      { path: "devices", element: wait(<Devices />) },
       { path: "integrations", element: wait(<Integrations />) },
     ] },
     { path: "*", element: <Missing /> },

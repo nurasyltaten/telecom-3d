@@ -67,7 +67,7 @@ export function sampleData(elements: SceneElement[]): Pick<Snapshot, "leaderboar
   return {
     leaderboards: Object.fromEntries(elements.filter((e) => e.type === "leaderboard").map((e) => [e.id, board.slice(0, e.props.limit)])),
     goals: [goal],
-    music: { playing: track("p", "Название трека", "Исполнитель", "Айгерим"), queue: ["Первый трек", "Второй трек", "Третий трек", "Четвёртый трек", "Пятый трек"].map((t, i) => track(String(i), t, "Исполнитель", names[i + 1])), enabled: true, paused: false, volume: 0, max_track_seconds: 360 },
-    recent: [{ id: "s", donor_name: "Айгерим", message: "", amount_minor: 500_000, confirmed_at: T }],
+    music: { playing: track("p", "Название трека", "Исполнитель", "Айгерим"), queue: ["Первый трек", "Второй трек", "Третий трек", "Четвёртый трек", "Пятый трек"].map((t, i) => track(String(i), t, "Исполнитель", names[i + 1])), enabled: true, paused: false, system_paused: false, volume: 0, max_track_seconds: 360 },
+    recent: [{ id: "s", donor_name: "Айгерим", message: "", amount_minor: 500_000, confirmed_at: T, aired_at: T }],
   };
 }

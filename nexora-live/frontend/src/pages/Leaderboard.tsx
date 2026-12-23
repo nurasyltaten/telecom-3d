@@ -32,6 +32,7 @@ export default function Leaderboard() {
                   className={cx("flex items-center gap-4 rounded-xl px-4", l.rank === 1 ? "mb-1 bg-gradient-to-r from-gold/20 to-gold/[.03] py-5" : l.rank <= 3 ? "py-3.5" : "py-2.5")}>
                   <span className={cx("num w-8 font-display font-semibold", l.rank === 1 ? "text-gold" : l.rank <= 3 ? "text-ink" : "text-faint")}>{l.rank === 1 ? <Crown size={24} aria-label="1" /> : l.rank}</span>
                   <span style={displayFont(l.name)} className={cx("min-w-0 flex-1 truncate", l.rank === 1 ? "font-display text-xl font-semibold" : l.rank <= 3 ? "text-[17px] font-medium" : "")}>{l.name}</span>
+                  {!!l.change && <span title="За последние 10 минут" className={cx("num text-[13.5px] font-semibold", l.change > 0 ? "text-ok" : "text-danger")}>{l.change > 0 ? "▲" : "▼"}{Math.abs(l.change)}</span>}
                   <span className="hidden text-[14px] text-muted sm:block">{plural(l.count ?? 0, "донат", "доната", "донатов")}</span>
                   <span className={cx("text-right font-semibold sm:min-w-[130px]", l.rank === 1 && "text-xl")}><AnimatedNumber as="money" value={l.total_minor} /></span>
                 </motion.li>

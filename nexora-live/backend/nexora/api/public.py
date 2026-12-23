@@ -35,7 +35,7 @@ async def channel(slug: str, db: Db, viewer: Viewer = None):
             .order_by(MusicRequest.created_at.desc()).limit(10))]
     d = s.donations
     return {"name": ch.name, "slug": ch.slug, "live": live.title if live else None,
-            "donations": {"enabled": d.enabled, "min_amount_minor": d.min_amount_minor, "kaspi_link": d.kaspi_link,
+            "donations": {"enabled": d.enabled and bool(ch.operator_confirmed_at), "min_amount_minor": d.min_amount_minor, "kaspi_link": d.kaspi_link,
                           "quick_amounts_minor": d.quick_amounts_minor, "instructions": d.instructions,
                           "ttl_hours": d.intent_ttl_hours},
             "leaderboard": {"period": period, "items": [{k: t[k] for k in ("rank", "name", "total_minor")} for t in top]},

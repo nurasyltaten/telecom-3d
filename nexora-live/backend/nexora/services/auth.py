@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import get_config
 from ..db import now
 from ..errors import Conflict, DomainError
-from ..models import AuthSession, Channel, User
-from ..schemas import ChannelSettings, Register
+from ..models import AuthSession, Channel, ControlState, User
+from ..schemas import ChannelSettings, DeviceInfo, Register
 from . import overlays
 
 _ph = PasswordHasher()
@@ -54,6 +54,7 @@ async def register(db: AsyncSession, body: Register) -> User:
         await db.rollback()
         raise Conflict("taken", "Email или адрес страницы уже заняты") from None
     overlays.add_default_scenes(db, ch.id)
+    db.add(ControlState(channel_id=ch.id))
     return user
 
 
@@ -65,27 +66,34 @@ async def login(db: AsyncSession, email: str, password: str) -> User:
     return user
 
 
-async def open_session(db: AsyncSession, user: User) -> str:
+def _lifetime(kind: str) -> timedelta:
+    # Apps stay signed in while they are used; a lost device is disconnected from the list.
+    return timedelta(days=get_config().session_days if kind == "browser" else 60)
+
+
+async def open_session(db: AsyncSession, user_id: str, device: DeviceInfo) -> str:
     raw = secrets.token_urlsafe(32)
     await db.execute(delete(AuthSession).where(AuthSession.expires_at < now()))
-    db.add(AuthSession(user_id=user.id, token_hash=sha(raw),
-                       expires_at=now() + timedelta(days=get_config().session_days)))
+    db.add(AuthSession(user_id=user_id, token_hash=sha(raw), kind=device.kind, platform=device.platform, seen_at=now(),
+                       name=device.name or "Без имени", expires_at=now() + _lifetime(device.kind)))
     return raw
 
 
-async def resolve(db: AsyncSession, raw: str | None) -> tuple[User, Channel] | None:
+async def resolve(db: AsyncSession, raw: str | None) -> tuple[User, Channel, AuthSession] | None:
     if not raw:
         return None
     row = (await db.execute(
-        select(User, Channel).join(AuthSession, AuthSession.user_id == User.id)
+        select(User, Channel, AuthSession).join(AuthSession, AuthSession.user_id == User.id)
         .join(Channel, Channel.owner_id == User.id)
         .where(AuthSession.token_hash == sha(raw), AuthSession.expires_at > now())
     )).first()
-    return (row[0], row[1]) if row else None
+    return tuple(row) if row else None
 
 
-async def change_password(db: AsyncSession, user: User, current: str, new: str, keep: str) -> None:
+async def change_password(db: AsyncSession, user: User, current: str, new: str, keep: str) -> list[str]:
+    """Returns the other devices; the caller disconnects them."""
     if not await _verify(user.password_hash, current):
         raise DomainError("bad_credentials", "Текущий пароль неверный", 400)
     user.password_hash = await hash_password(new)
-    await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.token_hash != sha(keep)))
+    return list(await db.scalars(select(AuthSession.id).where(
+        AuthSession.user_id == user.id, AuthSession.token_hash != sha(keep))))

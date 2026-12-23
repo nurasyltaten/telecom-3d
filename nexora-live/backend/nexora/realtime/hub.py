@@ -21,6 +21,7 @@ class Conn:
     channel_id: str
     audience: str  # admin | overlay | public
     scene_id: str | None = None
+    session_id: str | None = None
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=200))
 
 
@@ -52,6 +53,10 @@ class Hub:
         self._deliver(msg)
 
     def _deliver(self, msg: dict) -> None:
+        if msg["t"] == "device.revoked":
+            for c in [c for c in self.conns.get(msg["c"], ()) if c.session_id in msg["d"]["ids"]]:
+                self.remove(c)
+                asyncio.create_task(self._close(c.ws, 4401))
         for c in list(self.conns.get(msg["c"], ())):
             if c.audience not in msg["a"]:
                 continue
@@ -66,9 +71,9 @@ class Hub:
                 asyncio.create_task(self._close(c.ws))
 
     @staticmethod
-    async def _close(ws: WebSocket) -> None:
+    async def _close(ws: WebSocket, code: int = 1013) -> None:
         try:
-            await ws.close(1013)
+            await ws.close(code)
         except Exception:
             pass
 
@@ -95,6 +100,9 @@ class Hub:
             group.discard(c)
             if not group:
                 del self.conns[c.channel_id]
+
+    def has_session(self, session_id: str) -> bool:
+        return any(c.session_id == session_id for g in self.conns.values() for c in g)
 
     def scene_counts(self, channel_id: str) -> dict[str, int]:
         out: dict[str, int] = {}

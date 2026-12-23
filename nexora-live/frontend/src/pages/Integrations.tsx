@@ -20,6 +20,7 @@ export default function Integrations() {
         <div className="space-y-5">
           <Panel title="Приём донатов">
             <ul className="divide-y divide-white/[.06]">
+              <Row name="Kaspi Monitor" badge={<Badge tone="info">Только подсказка</Badge>}>Android-телефон замечает уведомления Kaspi и присылает их на ручную проверку. Сам по себе он деньги не зачисляет. <Link className="text-lime" to="/app/devices">Статус</Link></Row>
               <Row name="Kaspi Gold, вручную" badge={<Badge tone="ok">Работает</Badge>}>Зритель переводит с кодом заявки, вы сверяете поступление в своём Kaspi и подтверждаете. У переводов между людьми нет официального API, поэтому автоматически проверить их нельзя.</Row>
             </ul>
             <Kaspi k={d.kaspi_pay} />

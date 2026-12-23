@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import get_config
 from ..db import get_db
 from ..errors import DomainError
-from ..models import Channel, User
+from ..models import AuthSession, Channel, User
 from ..services import auth
 
 COOKIE = "nx_session"
@@ -21,18 +21,35 @@ EntityId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 class Ctx:
     user: User
     channel: Channel
+    session: AuthSession
     token: str
 
 
-async def _current(request: Request, db: Db) -> Ctx:
-    raw = request.cookies.get(COOKIE)
+def raw_token(request: Request) -> str | None:
+    scheme, _, value = request.headers.get("authorization", "").partition(" ")
+    return value.strip() if scheme.lower() == "bearer" else request.cookies.get(COOKIE)
+
+
+async def _member(request: Request, db: Db) -> Ctx:
+    raw = raw_token(request)
     found = await auth.resolve(db, raw)
     if not found:
         raise DomainError("unauthorized", "Войдите в аккаунт", 401)
     return Ctx(*found, raw)
 
 
-Admin = Annotated[Ctx, Depends(_current)]
+Member = Annotated[Ctx, Depends(_member)]  # any device of the account
+
+
+async def _admin(ctx: Member) -> Ctx:
+    # A phone is a remote control: it reads state and sends commands. Settings, secrets
+    # and pairing stay on the computer, so a stolen phone cannot take over the account.
+    if ctx.session.kind == "mobile":
+        raise DomainError("computer_only", "Это действие доступно только на компьютере", 403)
+    return ctx
+
+
+Admin = Annotated[Ctx, Depends(_admin)]
 
 
 def origin_ok(headers) -> bool:

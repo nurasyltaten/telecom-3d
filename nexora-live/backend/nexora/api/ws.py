@@ -8,7 +8,7 @@ from ..db import Session, emit, commit
 from ..errors import DomainError
 from ..realtime.hub import Conn, hub
 from ..realtime.limiter import client_ip, limiter
-from ..services import auth, channels, overlays
+from ..services import auth, channels, devices, overlays
 from .deps import COOKIE, origin_ok
 
 router = APIRouter()
@@ -58,32 +58,64 @@ async def _accept(ws: WebSocket) -> bool:
     return True
 
 
-@router.websocket("/ws/admin")
-async def admin(ws: WebSocket):
-    if not await _accept(ws):
-        return
-    raw = ws.cookies.get(COOKIE)
+async def _first_token(ws: WebSocket) -> str | None:
+    # The token travels in the first message, not in the URL, to keep it out of proxy logs.
+    try:
+        token = json.loads(await asyncio.wait_for(ws.receive_text(), 10)).get("token")
+        return token if isinstance(token, str) else None
+    except (ValueError, AttributeError, TimeoutError, WebSocketDisconnect):
+        return None
 
+
+async def _device(ws: WebSocket, raw: str | None) -> None:
     async def check():
         async with Session() as db:
-            return await auth.resolve(db, raw)
+            found = await auth.resolve(db, raw)
+            if found:
+                await devices.presence(db, found[1].id, found[2].id, True)
+                await commit(db)
+            return found
 
-    found = await check()
+    async with Session() as db:
+        found = await auth.resolve(db, raw)
     if not found:
-        await ws.close(DENIED)
+        try:
+            await ws.close(DENIED)
+        except RuntimeError:
+            pass
         return
-    await _serve(ws, Conn(ws, found[1].id, "admin"), check)
+    cid, sid = found[1].id, found[2].id
+    conn = Conn(ws, cid, "admin", session_id=sid)
+    serve = asyncio.create_task(_serve(ws, conn, check))
+    await asyncio.sleep(0)
+    await check()
+    try:
+        await serve
+    finally:
+        async with Session() as db:
+            await devices.presence(db, cid, sid, False)
+            await commit(db)
+
+
+@router.websocket("/ws/admin")
+async def admin(ws: WebSocket):
+    """Web panel and Windows app: signed in by cookie."""
+    if await _accept(ws):
+        await _device(ws, ws.cookies.get(COOKIE))
+
+
+@router.websocket("/ws/device")
+async def device(ws: WebSocket):
+    """Phones: signed in by the token in the first message."""
+    if await _accept(ws):
+        await _device(ws, await _first_token(ws))
 
 
 @router.websocket("/ws/overlay")
 async def overlay(ws: WebSocket):
     if not await _accept(ws):
         return
-    # The token travels in the first message, not in the URL, to keep it out of proxy logs.
-    try:
-        token = json.loads(await asyncio.wait_for(ws.receive_text(), 10)).get("token")
-    except (ValueError, AttributeError, TimeoutError, WebSocketDisconnect):
-        token = None
+    token = await _first_token(ws)
 
     async def check():
         async with Session() as db:
@@ -92,7 +124,7 @@ async def overlay(ws: WebSocket):
             except DomainError:
                 return None
 
-    found = await check() if isinstance(token, str) else None
+    found = await check() if token else None
     if not found:
         try:
             await ws.close(DENIED)

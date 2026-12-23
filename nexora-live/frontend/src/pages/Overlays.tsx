@@ -9,7 +9,7 @@ import { api } from "../lib/api";
 import { money, parseTenge } from "../lib/format";
 import type { AlertStyle, AlertTier, Preset, Scene, SceneBody, Sound } from "../lib/types";
 import { SceneThumb } from "../overlay/SceneThumb";
-import { Badge, Button, CopyButton, Empty, Load, Modal, Note, PageHead, Panel, Range, Segmented, Select, Text, useConfirm, useToast } from "../ui";
+import { Badge, Button, CopyButton, Empty, Load, Modal, Note, PageHead, Panel, Range, Segmented, Select, Text, Toggle, useConfirm, useToast } from "../ui";
 import { useSize } from "../ui/useSize";
 import { useChannelForm } from "./Settings";
 
@@ -32,6 +32,7 @@ function Scenes({ presets }: { presets: boolean }) {
   const [create, setCreate] = useState(false), confirm = useConfirm(), go = useNavigate(), refresh = ["overlays"];
   const drop = useAction((id: string) => api.del(`/overlays/${id}`), { done: "Сцена удалена", refresh });
   const dropPreset = useAction((id: string) => api.del(`/presets/${id}`), { done: "Пресет удалён", refresh });
+  const flip = useAction((s: Scene) => api.put(`/overlays/${s.id}/enabled`, { enabled: !s.enabled }), { refresh });
   const add = useAction((b: SceneBody) => api.post<Scene>("/overlays", b), { refresh, onDone: (s) => go(`/app/overlays/${s.id}`) });
   const body = (p: Preset): SceneBody => ({ name: p.name, width: p.width, height: p.height, elements: p.elements });
   return (
@@ -44,7 +45,7 @@ function Scenes({ presets }: { presets: boolean }) {
           {d.scenes.map((s) => (
             <Panel key={s.id} pad={false} className="flex flex-col overflow-hidden"><button type="button" className="block w-full" aria-label={`Редактировать ${s.name}`} onClick={() => go(`/app/overlays/${s.id}`)}><SceneThumb scene={s} /></button>
               <div className="flex flex-1 flex-col p-5"><div className="flex items-start justify-between gap-3"><h2 className="min-w-0 truncate font-semibold">{s.name}</h2>{s.connected ? <Badge tone="ok">Открыта</Badge> : <Badge>Не открыта</Badge>}</div><p className="num mt-1 text-[14px] text-muted">{s.width} × {s.height}</p>
-                <div className="mt-4 flex gap-2"><CopyButton size="sm" variant="primary" value={sceneUrl(s)} label="Ссылка" /><Button size="sm" icon={<Pencil size={15} />} onClick={() => go(`/app/overlays/${s.id}`)}>Изменить</Button><Button size="sm" variant="ghost" className="ml-auto" aria-label={`Удалить ${s.name}`} icon={<Trash2 size={15} />} onClick={async () => { if (await confirm({ title: `Удалить «${s.name}»?`, text: "Источник в OBS или LIVE Studio станет пустым. Вернуть сцену нельзя.", action: "Удалить", danger: true })) drop.mutate(s.id); }} /></div>
+                <div className="mt-3"><Toggle label="Показывать в эфире" checked={s.enabled} disabled={flip.isPending} onChange={() => flip.mutate(s)} /></div><div className="mt-4 flex gap-2"><CopyButton size="sm" variant="primary" value={sceneUrl(s)} label="Ссылка" /><Button size="sm" icon={<Pencil size={15} />} onClick={() => go(`/app/overlays/${s.id}`)}>Изменить</Button><Button size="sm" variant="ghost" className="ml-auto" aria-label={`Удалить ${s.name}`} icon={<Trash2 size={15} />} onClick={async () => { if (await confirm({ title: `Удалить «${s.name}»?`, text: "Источник в OBS или LIVE Studio станет пустым. Вернуть сцену нельзя.", action: "Удалить", danger: true })) drop.mutate(s.id); }} /></div>
               </div></Panel>))}
           <button type="button" onClick={() => setCreate(true)} className="grid min-h-[260px] place-items-center rounded-[18px] border border-dashed border-white/15 text-muted transition-colors hover:border-lime/60 hover:text-ink"><span className="flex flex-col items-center gap-3"><Plus size={24} />Новая сцена</span></button>
         </div>
@@ -102,6 +103,7 @@ function Alerts() {
             </div>
           </div>))}</div>
         {a.tiers.length < 8 && <Button size="sm" className="mt-3" icon={<Plus size={15} />} onClick={() => f.set("alerts", { tiers: [...a.tiers, { min_amount_minor: Math.max(...a.tiers.map((t) => t.min_amount_minor)) + 500_000, style: "royal", sound: "fanfare", duration_ms: 8000 }] })}>Добавить уровень</Button>}
+        <div className="mt-5"><Toggle label="Показывать алерты" hint="Донаты учитываются и когда алерты выключены" checked={a.enabled} onChange={(enabled) => f.set("alerts", { enabled })} /></div>
         <div className="mt-5"><Range label="Громкость алертов" unit="%" min={0} max={100} value={Math.round(a.volume * 100)} onChange={(v) => f.set("alerts", { volume: v / 100 })} /></div>
         {badTiers && <p role="alert" className="mt-3 text-[14px] text-danger">Проверьте суммы: они должны быть разными и больше нуля.</p>}
         <div className="mt-5 flex gap-2"><Button variant="primary" busy={f.save.isPending} disabled={!f.dirty || badTiers} onClick={save}>Сохранить</Button>{f.dirty && <Button variant="ghost" onClick={() => { setMins({}); f.reset(); }}>Сбросить</Button>}</div>

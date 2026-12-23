@@ -3,7 +3,7 @@ export type Sound = "none" | "pulse" | "impact" | "fanfare" | "warp" | "chime";
 export type Period = "stream" | "day" | "week" | "all";
 
 export interface AlertTier { min_amount_minor: number; style: AlertStyle; sound: Sound; duration_ms: number }
-export interface AlertSettings { volume: number; tiers: AlertTier[] }
+export interface AlertSettings { enabled: boolean; volume: number; tiers: AlertTier[] }
 export interface Settings {
   timezone: string;
   donations: {
@@ -17,15 +17,15 @@ export interface Settings {
   };
 }
 export interface Channel { id: string; slug: string; name: string; settings: Settings }
-export interface Me { email: string; channel: Channel }
+export interface Me { email: string; operator_confirmed_at: string | null; device: { id: string; kind: DeviceKind; name: string }; channel: Channel }
 
-export interface AirDonation { id: string; donor_name: string; message: string; amount_minor: number; confirmed_at: string }
+export interface AirDonation { id: string; donor_name: string; message: string; amount_minor: number; confirmed_at: string; aired_at: string | null }
 export type DonationStatus = "pending" | "confirmed" | "rejected" | "reversed" | "expired";
-export interface Donation extends Omit<AirDonation, "confirmed_at"> {
+export interface Donation extends Omit<AirDonation, "confirmed_at" | "aired_at"> {
   code: string; anonymous: boolean; status: DonationStatus; provider: string | null; external_id: string | null;
-  alert_held: boolean; created_at: string; confirmed_at: string | null;
+  alert_held: boolean; alert_paused: boolean; created_at: string; confirmed_at: string | null;
 }
-export interface Leader { rank: number; key?: string; name: string; total_minor: number; count?: number }
+export interface Leader { rank: number; key?: string; name: string; total_minor: number; count?: number; change?: number | null }
 export interface Goal {
   id: string; title: string; target_minor: number; offset_minor: number; current_minor: number; percent: number;
   featured: boolean; started_at: string; completed_at: string | null; archived_at: string | null;
@@ -36,7 +36,7 @@ export interface Track {
   ended_at: string | null; mine: boolean;
 }
 export interface MusicState {
-  playing: Track | null; queue: Track[]; enabled: boolean; paused: boolean; volume: number; max_track_seconds: number;
+  playing: Track | null; queue: Track[]; enabled: boolean; paused: boolean; system_paused: boolean; volume: number; max_track_seconds: number;
 }
 export interface Totals { total_minor: number; donations: number; donors: number }
 export interface StreamRow extends Totals { id: string; title: string; started_at: string; ended_at: string | null }
@@ -63,9 +63,9 @@ export interface SceneElement {
 }
 export interface SceneBody { name: string; width: number; height: number; elements: SceneElement[] }
 export interface Preset extends SceneBody { id: string }
-export interface Scene extends Preset { token: string; connected: number }
+export interface Scene extends Preset { token: string; enabled: boolean; connected: number }
 export interface Snapshot {
-  scene: Preset; server_time: string; alerts: AlertSettings; leaderboards: Record<string, Leader[]>;
+  scene: Preset; paused: boolean; server_time: string; alerts: AlertSettings; leaderboards: Record<string, Leader[]>;
   goals: Goal[]; music: MusicState | null; recent: AirDonation[]; live: boolean;
 }
 export interface PublicChannel {
@@ -77,3 +77,21 @@ export interface PublicChannel {
 }
 export interface Intent { id: string; code: string; amount_minor: number; status: DonationStatus; donor_name: string }
 export interface Paged<T> { items: T[]; total: number }
+
+export type DeviceKind = "browser" | "desktop" | "mobile";
+export interface Device {
+  id: string; kind: DeviceKind; name: string; platform: string; online: boolean; seen_at: string | null; created_at: string;
+  current: boolean; monitor: { listening: boolean; seen_at: string | null } | null;
+}
+export interface Command {
+  id: string; client_id: string; kind: string; args: Record<string, any>; device_id: string; device_name: string; device_kind: DeviceKind;
+  ok: boolean; error: string | null; created_at: string; acked_by: string | null; ack_ms: number | null;
+}
+export interface Signal {
+  id: string; sender_name: string | null; amount_minor: number; posted_at: string; device_name: string;
+  status: "unverified" | "confirmed" | "dismissed"; donation_id: string | null; matches: { id: string; code: string; donor_name: string }[];
+}
+export interface ControlState {
+  control: { paused: boolean; revision: number; changed_at: string; changed_by: string; waiting_alerts: number };
+  signals: Paged<Signal>;
+}

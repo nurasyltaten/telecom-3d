@@ -62,7 +62,7 @@ function Now({ m }: { m: State }) {
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
         {t?.cover_url ? <motion.img key={t.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} src={t.cover_url} alt="" className="h-32 w-32 rounded-2xl object-cover shadow-2xl" /> : <div className="grid h-32 w-32 shrink-0 place-items-center rounded-2xl bg-white/[.06] text-faint"><ListMusic size={34} /></div>}
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] text-muted">{t ? (m.paused ? "На паузе" : "Сейчас играет") : "Тишина"}</div>
+          <div className="text-[14px] text-muted">{t ? (m.system_paused ? "Система на паузе" : m.paused ? "На паузе" : "Сейчас играет") : "Тишина"}</div>
           <div className="truncate text-xl font-semibold">{t?.title ?? "Ничего не играет"}</div>
           {t && <div className="flex items-center gap-2 truncate text-[15px] text-muted">{[t.artist, `заказ: ${t.requested_by}`].filter(Boolean).join(", ")}<a href={t.url} target="_blank" rel="noreferrer" aria-label="Открыть источник"><ExternalLink size={14} /></a></div>}
           <div className="mt-4 flex flex-wrap items-center gap-2">

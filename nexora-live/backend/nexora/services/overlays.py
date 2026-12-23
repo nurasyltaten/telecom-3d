@@ -28,7 +28,7 @@ def view(s: OverlayScene | OverlayPreset) -> dict:
     out = {"id": s.id, "name": s.name, "width": s.width, "height": s.height, "elements": s.elements,
            "created_at": iso(s.created_at)}
     if isinstance(s, OverlayScene):
-        out["token"] = s.token
+        out["token"], out["enabled"] = s.token, s.enabled
     return out
 
 
@@ -58,6 +58,11 @@ def save(db: AsyncSession, s: OverlayScene, body: SceneIn) -> None:
     emit(db, s.channel_id, "overlay.changed", {"scene_id": s.id}, to="admin overlay")
 
 
+def switch(db: AsyncSession, s: OverlayScene, enabled: bool) -> None:
+    s.enabled = enabled
+    emit(db, s.channel_id, "overlay.changed", {"scene_id": s.id}, to="admin overlay")
+
+
 def rotate(db: AsyncSession, s: OverlayScene) -> None:
     s.token = token()
     emit(db, s.channel_id, "overlay.revoked", {"scene_id": s.id}, to="admin overlay")
@@ -79,7 +84,10 @@ async def snapshot(db: AsyncSession, ch: Channel, scene: dict) -> dict:
     for e in scene["elements"]:
         if e["type"] == "leaderboard":
             boards[e["id"]] = await leaderboard.top(db, ch, e["props"]["period"], e["props"]["limit"])
+    if not scene["enabled"]:
+        scene = scene | {"elements": []}
     return {"scene": {k: scene[k] for k in ("id", "name", "width", "height", "elements")},
+            "paused": await music.system_paused(db, ch.id),
             "server_time": iso(now()), "alerts": s.alerts.model_dump(mode="json"),
             "leaderboards": boards,
             "goals": await goals.listing(db, ch.id) if "goal" in types else [],

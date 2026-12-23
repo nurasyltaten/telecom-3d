@@ -48,6 +48,7 @@ export function Leaderboard({ el, rows }: { el: SceneElement; rows: Leader[] }) 
                 style={{ boxSizing: "border-box", breakInside: "avoid", height: row - 6, marginBottom: 6, padding: `0 ${size * 0.6}px`, display: "flex", alignItems: "center", gap: size * 0.6, fontSize: size, borderRadius: Math.min(14, el.style.radius), background: lead ? accent : rgba(text, r.rank <= 3 ? 0.1 : 0.045), color: lead ? "#0b0d10" : text, fontWeight: r.rank <= 3 ? 650 : 450, boxShadow: lead ? `0 0 ${size}px ${rgba(accent, 0.45)}` : "none" }}>
                 <span style={{ width: size * 1.65, flex: "none", fontVariantNumeric: "tabular-nums", opacity: lead ? 1 : 0.65 }}>{r.rank}</span>
                 <span style={{ ...line, flex: 1, fontFamily: face(el, r.name) }}>{r.name}</span>
+                <AnimatePresence>{!!r.change && <motion.span initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} style={{ flex: "none", fontSize: size * 0.72, fontWeight: 700, color: lead ? "#0b0d10" : r.change > 0 ? "#56e39f" : "#ff7a7a" }}>{r.change > 0 ? "▲" : "▼"}{Math.abs(r.change)}</motion.span>}</AnimatePresence>
                 {el.props.show_amounts && <motion.span key={r.total_minor} initial={{ scale: 1.25 }} animate={{ scale: 1 }} style={{ flex: "none", fontVariantNumeric: "tabular-nums" }}>{money(r.total_minor)}</motion.span>}
               </motion.div>
             );

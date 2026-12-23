@@ -33,8 +33,9 @@ export class SeenDonations {
   }
   missed(recent: AirDonation[]): AirDonation[] {
     if (this.since === null) return [];
-    return recent.filter((d) => Date.parse(d.confirmed_at) >= Date.parse(this.since!) && this.take(d))
-      .sort((a, b) => Date.parse(a.confirmed_at) - Date.parse(b.confirmed_at));
+    // By air time, not payment time: an alert may have waited for a pause or a review.
+    const at = (d: AirDonation) => Date.parse(d.aired_at ?? d.confirmed_at);
+    return recent.filter((d) => at(d) >= Date.parse(this.since!) && this.take(d)).sort((a, b) => at(a) - at(b) || Date.parse(a.confirmed_at) - Date.parse(b.confirmed_at));
   }
 }
 

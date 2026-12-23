@@ -17,6 +17,7 @@ export default function OverlayPage() {
   const [party, setParty] = useState<string | null>(null);
   const [box, setBox] = useState({ w: innerWidth, h: innerHeight });
   const seen = useRef(new SeenDonations());
+  const playing = useRef("");
   const latest = useRef<Snapshot | null>(null);
 
   const push = useCallback((a: Alert) => setQueue((q) => [...q, a]), []);
@@ -32,12 +33,15 @@ export default function OverlayPage() {
       if (loading) { again = true; return; }
       loading = true;
       try {
-        const s = await api.get<Snapshot>(`/overlay/${token}`);
+        let s = await api.get<Snapshot>(`/overlay/${token}`);
         if (dead) return;
         seen.current.begin(s.server_time, s.recent);
         const hasAlerts = s.scene.elements.some((e) => e.type === "alerts");
         const missed = seen.current.missed(s.recent);
-        if (hasAlerts) missed.forEach((d) => push(toAlert(d, s.alerts)));
+        if (hasAlerts && s.alerts.enabled) missed.forEach((d) => push(toAlert(d, s.alerts)));
+        const old = latest.current;
+        // On pause the picture freezes; money that arrives meanwhile appears after RESUME.
+        if (s.paused && old) s = { ...s, leaderboards: { ...s.leaderboards, ...old.leaderboards }, goals: old.goals.length ? old.goals : s.goals, recent: old.recent };
         latest.current = s;
         setSnap(s);
       } catch (e) {
@@ -52,11 +56,12 @@ export default function OverlayPage() {
 
     const onEvent = ({ type, data }: ServerEvent) => {
       const s = latest.current, alerts = s?.scene.elements.some((e) => e.type === "alerts");
-      if (type === "donation.confirmed") { if (s && alerts && seen.current.take(data)) push(toAlert(data, s.alerts)); return; }
+      if (type === "control.changed" && s) { latest.current = { ...s, paused: data.paused }; setSnap(latest.current); }
+      if (type === "donation.confirmed") { if (s && alerts && seen.current.take(data) && s.alerts.enabled) push(toAlert(data, s.alerts)); return; }
       if (type === "alert.replay") { if (s && alerts) push(toAlert(data, s.alerts, `${data.id}-${Date.now()}`)); return; }
       if (type === "alert.test") { if (s && alerts) push({ key: `test-${Date.now()}`, donation: data, style: data.style, sound: data.sound, duration_ms: data.duration_ms, intensity: 1.2, volume: s.alerts.volume }); return; }
       if (type === "alert.skip") { setQueue((q) => q.slice(1)); return; }
-      if (type === "goal.completed") { setParty(data.id); setTimeout(() => setParty(null), 4500); }
+      if (type === "goal.completed" && !s?.paused) { setParty(data.id); setTimeout(() => setParty(null), 4500); }
       if ((type === "overlay.changed" || type === "overlay.revoked") && data.scene_id !== s?.scene.id) return;
       void load();
     };
@@ -77,6 +82,9 @@ export default function OverlayPage() {
   }, [token]);
 
   if (!snap) return null;
+  // An alert already on screen finishes; the next one waits for RESUME.
+  const head = queue[0], onAir = head && (!snap.paused || playing.current === head.key) ? head : null;
+  if (onAir) playing.current = onAir.key;
   const { scene, music } = snap, scale = Math.min(box.w / scene.width, box.h / scene.height);
   return (
     <MotionConfig reducedMotion="never">
@@ -84,8 +92,8 @@ export default function OverlayPage() {
         {scene.elements.map((el) => (
           <div key={el.id} style={{ position: "absolute", left: el.x, top: el.y, width: el.w, height: el.h, opacity: el.style.opacity }}>
             <ElementView el={el} data={snap} celebrate={party}
-              alerts={<AlertStage alert={queue[0] ?? null} w={el.w} h={el.h} onDone={() => setQueue((q) => q.slice(1))} />}
-              screen={(t) => <Player key={t.id} track={t} paused={!!music?.paused} volume={music?.volume ?? 0} maxSeconds={music?.max_track_seconds ?? 360} onEnd={(e) => report(t.id, e)} />} />
+              alerts={<AlertStage alert={onAir} w={el.w} h={el.h} onDone={() => setQueue((q) => q.slice(1))} />}
+              screen={(t) => <Player key={t.id} track={t} paused={!!(music?.paused || music?.system_paused)} volume={music?.volume ?? 0} maxSeconds={music?.max_track_seconds ?? 360} onEnd={(e) => report(t.id, e)} />} />
           </div>
         ))}
       </div>

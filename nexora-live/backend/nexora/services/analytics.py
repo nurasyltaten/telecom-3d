@@ -19,6 +19,10 @@ async def totals(db: AsyncSession, channel_id: str, *cond) -> dict:
     return {"total_minor": int(t), "donations": n, "donors": d}
 
 
+async def today(db: AsyncSession, ch: Channel) -> dict:
+    return await totals(db, ch.id, Donation.confirmed_at >= periods.day_start(settings_of(ch).timezone))
+
+
 async def _rows(db: AsyncSession, channel_id: str, since: datetime):
     return (await db.execute(select(Donation.confirmed_at, Donation.amount_minor).where(
         Donation.channel_id == channel_id, Donation.status == "confirmed", Donation.confirmed_at >= since))).all()

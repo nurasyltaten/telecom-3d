@@ -52,6 +52,7 @@ def client():
 def register(c, slug="demo", email="a@example.com"):
     r = c.post("/api/auth/register", json={"email": email, "password": PASSWORD, "channel_name": "Demo", "slug": slug})
     assert r.status_code == 201, r.text
+    assert c.post("/api/channel/operator").status_code == 200
     return r
 
 

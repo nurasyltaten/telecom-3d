@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import emit, now
 from ..errors import Conflict, NotFound
 from ..integrations.music.resolver import Track
-from ..models import Channel, MusicRequest
+from ..models import Channel, ControlState, MusicRequest
 from ..schemas import iso
 from . import donations
 from .channels import settings_of
@@ -141,12 +141,16 @@ async def reorder(db: AsyncSession, channel_id: str, ids: list[str]) -> None:
     changed(db, channel_id)
 
 
+async def system_paused(db: AsyncSession, channel_id: str) -> bool:
+    return bool(await db.scalar(select(ControlState.paused).where(ControlState.channel_id == channel_id)))
+
+
 async def snapshot(db: AsyncSession, ch: Channel, mine: str | None = None) -> dict:
     s = settings_of(ch).music
     playing = await by_status(db, ch.id, "playing")
     return {"playing": view(playing[0], mine) if playing else None,
             "queue": [view(m, mine) for m in await by_status(db, ch.id, "queued")],
-            "enabled": s.enabled, "paused": s.paused, "volume": s.volume, "max_track_seconds": s.max_track_seconds}
+            "enabled": s.enabled, "paused": s.paused, "system_paused": await system_paused(db, ch.id), "volume": s.volume, "max_track_seconds": s.max_track_seconds}
 
 
 async def history(db: AsyncSession, channel_id: str, limit: int, offset: int) -> dict:

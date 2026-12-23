@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAction, useMe } from "../app/live";
 import { api } from "../lib/api";
 import { parseTenge } from "../lib/format";
 import type { Channel, Settings as S } from "../lib/types";
+import { Operator } from "../app/Operator";
 import { Button, Field, PageHead, Panel, Segmented, Select, Text, Toggle } from "../ui";
 
 const zones = [...new Set(["Asia/Almaty", "Asia/Aqtobe", "Asia/Aqtau", "Asia/Tashkent", "Asia/Bishkek", "Europe/Moscow", "Europe/Istanbul", "UTC"])];
@@ -13,16 +14,19 @@ const zones = [...new Set(["Asia/Almaty", "Asia/Aqtobe", "Asia/Aqtau", "Asia/Tas
 export function useChannelForm() {
   const me = useMe().data!, qc = useQueryClient();
   const [ch, setCh] = useState<Channel>(me.channel), [dirty, setDirty] = useState(false);
+  const touched = useRef(new Set<string>());
   useEffect(() => { if (!dirty) setCh(me.channel); }, [me.channel, dirty]);
   const save = useAction(() => {
-    // Playback state is controlled on the Music page; never overwrite it from a stale form.
-    const live = qc.getQueryData<typeof me>(["me"])!.channel.settings.music;
-    const settings = { ...ch.settings, music: { ...ch.settings.music, volume: live.volume, paused: live.paused } };
+    // Start from the latest settings and apply only what was edited here, so a stale form
+    // never undoes what a phone changed in the meantime.
+    const settings = structuredClone(qc.getQueryData<typeof me>(["me"])!.channel.settings) as any;
+    settings.timezone = touched.current.has("timezone") ? ch.settings.timezone : settings.timezone;
+    for (const t of touched.current) { const [k, f] = t.split("."); if (f) settings[k][f] = (ch.settings as any)[k][f]; }
     return api.put("/channel", { name: ch.name, slug: ch.slug, settings });
-  }, { done: "Настройки сохранены", onDone: async () => { await qc.invalidateQueries({ queryKey: ["me"] }); setDirty(false); } });
-  const edit = (f: (c: Channel) => Channel) => { setCh(f); setDirty(true); };
-  const set = <K extends "donations" | "music" | "alerts">(k: K, v: Partial<S[K]>) => edit((c) => ({ ...c, settings: { ...c.settings, [k]: { ...c.settings[k], ...v } } }));
-  return { ch, edit, set, dirty, save, reset: () => { setCh(me.channel); setDirty(false); } };
+  }, { done: "Настройки сохранены", onDone: async () => { await qc.invalidateQueries({ queryKey: ["me"] }); touched.current.clear(); setDirty(false); } });
+  const edit = (f: (c: Channel) => Channel, key?: string) => { if (key) touched.current.add(key); setCh(f); setDirty(true); };
+  const set = <K extends "donations" | "music" | "alerts">(k: K, v: Partial<S[K]>) => { Object.keys(v).forEach((f) => touched.current.add(`${k}.${f}`)); edit((c) => ({ ...c, settings: { ...c.settings, [k]: { ...c.settings[k], ...v } } })); };
+  return { ch, edit, set, dirty, save, reset: () => { touched.current.clear(); setCh(me.channel); setDirty(false); } };
 }
 
 export default function Settings() {
@@ -41,8 +45,9 @@ export default function Settings() {
         {tab === "channel" && <Panel><div className="space-y-5">
           <Text label="Название канала" value={ch.name} maxLength={60} onChange={(e) => f.edit((c) => ({ ...c, name: e.target.value }))} />
           <Text label="Адрес страницы для зрителей" value={ch.slug} maxLength={32} error={err("slug") && "От 3 символов: латиница, цифры и дефис"} hint={`${location.origin}/c/${ch.slug}. После смены старая ссылка перестанет работать.`} onChange={(e) => f.edit((c) => ({ ...c, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))} />
-          <Select label="Часовой пояс" value={ch.settings.timezone} hint="По нему считаются рейтинги за день и неделю" options={(zones.includes(ch.settings.timezone) ? zones : [ch.settings.timezone, ...zones]).map((z) => [z, z] as [string, string])} onChange={(timezone) => f.edit((c) => ({ ...c, settings: { ...c.settings, timezone } }))} />
+          <Select label="Часовой пояс" value={ch.settings.timezone} hint="По нему считаются рейтинги за день и неделю" options={(zones.includes(ch.settings.timezone) ? zones : [ch.settings.timezone, ...zones]).map((z) => [z, z] as [string, string])} onChange={(timezone) => f.edit((c) => ({ ...c, settings: { ...c.settings, timezone } }), "timezone")} />
         </div></Panel>}
+        {tab === "donations" && <div className="mb-5"><Operator /></div>}
         {tab === "donations" && <Panel><div className="space-y-5">
           <Toggle label="Принимать заявки на донат" checked={d.enabled} onChange={(enabled) => set("donations", { enabled })} />
           <Text label="Ссылка на оплату Kaspi" type="url" value={d.kaspi_link} maxLength={300} placeholder="https://pay.kaspi.kz/pay/…" error={err("kaspi_link")} hint="Создайте её в приложении Kaspi. Кнопка «Открыть Kaspi» появится у зрителя." onChange={(e) => set("donations", { kaspi_link: e.target.value })} />

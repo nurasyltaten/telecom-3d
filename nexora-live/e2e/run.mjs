@@ -46,6 +46,12 @@ try {
   ok("register opens empty dashboard", true);
   await snap(a, "02-overview-empty", true);
 
+  await a.goto("/app/donations");
+  await a.getByLabel("Мне исполнилось 18 лет").check();
+  await a.getByRole("button", { name: "Включить приём донатов" }).click();
+  await a.getByText("Донатов пока нет").waitFor();
+  await a.getByLabel("Мне исполнилось 18 лет").waitFor({ state: "detached" });
+  ok("money features need a declared adult operator", true);
   await a.getByRole("button", { name: "Начать эфир" }).click();
   await a.getByLabel("Название").fill("Вечерний эфир");
   await a.getByRole("button", { name: "Начать", exact: true }).click();
@@ -226,7 +232,7 @@ try {
   await Promise.all([360, 768, 1920].map(async (w) => {
     const p = await page(admin, `width ${w}`);
     await p.setViewportSize({ width: w, height: 900 });
-    for (const path of ["/app", "/app/donations", "/app/leaderboard", "/app/music", "/app/overlays", "/app/overlays?tab=alerts", `/app/overlays/${scenes[0].id}`, "/app/goals", "/app/analytics", "/app/integrations", "/app/settings", "/c/aigerim"]) {
+    for (const path of ["/app", "/app/donations", "/app/leaderboard", "/app/music", "/app/overlays", "/app/overlays?tab=alerts", `/app/overlays/${scenes[0].id}`, "/app/goals", "/app/analytics", "/app/integrations", "/app/devices", "/app/settings", "/c/aigerim"]) {
       await p.goto(path); await p.locator("h1, input[aria-label='Название сцены']").first().waitFor(); await p.waitForTimeout(250);
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 0) wide.push(`${path}@${w}:+${over} ` + await p.evaluate(() => [...document.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".overflow-x-auto")).slice(0, 4).map((e) => `${e.tagName}.${String(e.className).slice(0, 60)}`).join(" | ")));
@@ -235,6 +241,57 @@ try {
     await p.close();
   }));
   ok("no horizontal overflow at 360/768/1920", !wide.length, wide.join(" "));
+  // --- phone and computer ---
+  await a.goto("/app/devices");
+  await a.getByRole("button", { name: "Показать QR-код" }).click();
+  await a.getByRole("img", { name: "QR-код" }).waitFor();
+  await snap(a, "40-qr", true);
+  const remote = await context(), rq = remote.request;
+  // The test reads the secret from the QR's own data: a new code replaces the one on screen.
+  await a.getByRole("button", { name: "Скрыть", exact: true }).click();
+  const [res] = await Promise.all([a.waitForResponse((r) => r.url().endsWith("/api/pair") && r.request().method() === "POST"), a.getByRole("button", { name: "Показать QR-код" }).click()]);
+  const secret = (await res.json()).url.split("#")[1];
+  const claim = await (await rq.post("/api/pair/phone/claim", { data: { secret, name: "Pixel 9", platform: "android" } })).json();
+  await a.getByText(claim.match_code).waitFor();
+  await snap(a, "41-match");
+  await a.getByRole("button", { name: "Код совпадает" }).click();
+  await a.getByText("Завершаем подключение").waitFor();
+  const { token } = await (await rq.post("/api/pair/phone/poll", { data: { claim: claim.claim } })).json();
+  await a.getByRole("button", { name: "Отключить Pixel 9" }).waitFor();
+  ok("phone pairs by QR after approval on the computer", !!token);
+  const auth = { Authorization: `Bearer ${token}` };
+  const send = (kind, args = {}) => rq.post("/api/control/commands", { headers: auth, data: { id: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), kind, args } });
+  await send("pause");
+  await a.getByText("PAUSED").waitFor();
+  await a.getByText(/\d+ мс/).first().waitFor();
+  ok("pause from the phone reaches the computer and is acknowledged", true);
+  await a.waitForTimeout(500);
+  await snap(a, "42-devices-paused", true);
+  await admin.request.post("/api/donations", { data: { donor_name: "Во время паузы", amount_minor: 900000 } });
+  await alerts.waitForTimeout(1200);
+  ok("paused overlay stays silent", !(await alerts.getByText("Во время паузы").count()));
+  await a.getByRole("button", { name: "Возобновить систему" }).click();
+  await alerts.getByText("Во время паузы").first().waitFor();
+  ok("resume shows what arrived during the pause", true);
+  await alerts.waitForTimeout(1500);
+  await snap(alerts, "43-alert-after-resume");
+  const { key } = await (await rq.post("/api/monitor/key", { headers: auth })).json();
+  await rq.post("/api/monitor/events", { headers: { Authorization: `Bearer ${key}` }, data: { fingerprint: "ab".repeat(32), amount_minor: 450000, sender_name: "Нурасыл Т.", posted_at: new Date().toISOString() } });
+  await a.goto("/app/donations");
+  await a.getByText("UNVERIFIED").waitFor();
+  await a.getByRole("button", { name: "Проверить" }).click();
+  ok("a Kaspi notification cannot be confirmed without checking the bank", await a.getByRole("button", { name: "Подтвердить донат" }).isDisabled());
+  await a.getByLabel("Я вижу эти деньги").check();
+  await a.waitForTimeout(400);
+  await snap(a, "44-signal");
+  await a.getByRole("button", { name: "Подтвердить донат" }).click();
+  await a.getByText("UNVERIFIED").waitFor({ state: "detached" });
+  ok("a checked notification becomes a donation", !!(await a.getByText("Нурасыл Т.").count()));
+  await a.goto("/app/devices");
+  await a.getByRole("button", { name: "Отключить Pixel 9" }).click();
+  await a.getByRole("button", { name: "Отключить", exact: true }).click();
+  await a.getByRole("button", { name: "Отключить Pixel 9" }).waitFor({ state: "detached" });
+  ok("a disconnected phone loses access", (await rq.get("/api/control/state", { headers: auth })).status() === 401);
   await a.goto("/app");
   await a.getByRole("button", { name: "Выйти" }).click();
   await a.getByText("С возвращением").waitFor();

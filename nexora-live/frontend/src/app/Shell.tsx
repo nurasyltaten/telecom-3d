@@ -1,18 +1,19 @@
 import { motion } from "framer-motion";
-import { BarChart3, ExternalLink, HandCoins, Layers, LayoutDashboard, LogOut, Menu, Music2, Plug, Radio, Settings, Target, Trophy, WifiOff, X } from "lucide-react";
+import { BarChart3, ExternalLink, HandCoins, Layers, LayoutDashboard, LogOut, Menu, MonitorSmartphone, Music2, Pause, Play, Plug, Radio, Settings, Target, Trophy, WifiOff, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, useLocation, useOutlet } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { duration } from "../lib/format";
 import type { Overview } from "../lib/types";
 import { Button, cx, ErrorState, Modal, Text, useConfirm } from "../ui";
-import { LiveProvider, useAction, useMe, useSocketStatus } from "./live";
+import { desktop } from "../lib/device";
+import { LiveProvider, sendCommand, useAction, useControl, useMe, useSocketStatus } from "./live";
 import { useQuery } from "@tanstack/react-query";
 
 const NAV = [
   ["/app", "Обзор", LayoutDashboard], ["/app/donations", "Донаты", HandCoins], ["/app/leaderboard", "Рейтинг", Trophy],
   ["/app/music", "Музыка", Music2], ["/app/overlays", "Overlay Studio", Layers], ["/app/goals", "Цели", Target],
-  ["/app/analytics", "Аналитика", BarChart3], ["/app/integrations", "Интеграции", Plug], ["/app/settings", "Настройки", Settings],
+  ["/app/analytics", "Аналитика", BarChart3], ["/app/devices", "Устройства", MonitorSmartphone], ["/app/integrations", "Интеграции", Plug], ["/app/settings", "Настройки", Settings],
 ] as const;
 
 export const Logo = () => (
@@ -34,7 +35,8 @@ function Frame() {
   const [menu, setMenu] = useState(false);
   const { pathname } = useLocation(), page = useOutlet(), status = useSocketStatus();
   const channel = useMe().data!.channel, o = useOverview().data;
-  const badges: Record<string, number | undefined> = { "/app/donations": o?.pending_donations, "/app/music": o?.music.pending };
+  const control = useControl();
+  const badges: Record<string, number | undefined> = { "/app/donations": (o?.pending_donations ?? 0) + (control.data?.signals.total ?? 0), "/app/music": o?.music.pending };
   useEffect(() => { setMenu(false); window.scrollTo(0, 0); }, [pathname]);
   const logout = useAction(() => api.post("/auth/logout"), { onDone: () => location.assign("/login") });
   return (
@@ -61,11 +63,28 @@ function Frame() {
       <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/[.06] bg-bg/80 px-4 backdrop-blur-lg sm:px-8">
         <Button variant="ghost" className="-ml-2 lg:hidden" aria-label="Открыть меню" onClick={() => setMenu(true)} icon={<Menu size={20} />} />
         <LiveControl live={o?.live ?? null} ready={!!o} />
-        {status === "lost" && <span role="status" className="ml-auto flex items-center gap-2 text-[14px] text-gold"><WifiOff size={16} /><span className="hidden sm:inline">Связь потеряна, переподключаемся</span></span>}
+        <span className="ml-auto" />
+        {status === "lost" && <span role="status" className="flex items-center gap-2 text-[14px] text-gold"><WifiOff size={16} /><span className="hidden sm:inline">Связь потеряна, переподключаемся</span></span>}
+        <SystemSwitch live={!!o?.live} />
       </header>
       <main className="mx-auto max-w-[1320px] px-4 py-7 sm:px-8">
         <motion.div key={pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: "easeOut" }}>{page}</motion.div>
       </main>
+    </div>
+  );
+}
+
+/** PAUSE stops everything on air at once; donations keep arriving and wait. */
+function SystemSwitch({ live }: { live: boolean }) {
+  const c = useControl().data?.control, status = useSocketStatus();
+  const run = useAction((kind: "pause" | "resume") => sendCommand(kind), { refresh: ["control", "music"] });
+  useEffect(() => { if (c) desktop?.status({ paused: c.paused, connected: status === "open", live }); }, [c?.paused, status, live]);
+  useEffect(() => desktop?.onCommand((k) => run.mutate(k)), []);
+  if (!c) return null;
+  return (
+    <div className="flex shrink-0 items-center gap-3">
+      <span className={cx("hidden items-center gap-2 text-[13px] font-semibold tracking-wide md:flex", c.paused ? "text-gold" : "text-ok")}><span className={cx("h-2 w-2 rounded-full", c.paused ? "bg-gold" : "bg-ok")} />{c.paused ? `PAUSED${c.waiting_alerts ? `, ждут: ${c.waiting_alerts}` : ""}` : "ACTIVE"}</span>
+      <Button size="sm" variant={c.paused ? "primary" : "default"} busy={run.isPending} aria-label={c.paused ? "Возобновить систему" : "Поставить систему на паузу"} icon={c.paused ? <Play size={16} /> : <Pause size={16} />} onClick={() => run.mutate(c.paused ? "resume" : "pause")}><span className="hidden sm:inline">{c.paused ? "Возобновить" : "Пауза"}</span></Button>
     </div>
   );
 }

@@ -12,10 +12,10 @@ from ..models import Goal, MusicRequest, OverlayPreset, OverlayScene, Stream
 from ..db import now
 from ..realtime.hub import hub
 from ..realtime.limiter import rate_limit
-from ..schemas import (AlertTest, ChannelUpdate, DonationConfirm, DonationEdit, GoalIn, ManualDonation, MusicLink, Period,
+from ..schemas import (AlertTest, ChannelUpdate, DonationConfirm, DonationEdit, EnabledArg, GoalIn, ManualDonation, MusicLink, Period,
                        PlayerControl, QueueOrder, Reason, SceneIn, StreamStart)
-from ..services import analytics, channels, donations, goals, leaderboard, music, overlays, streams
-from .deps import Admin, Db, EntityId, Paging
+from ..services import analytics, channels, control, donations, goals, leaderboard, music, overlays, streams
+from .deps import Admin, Db, EntityId, Member, Paging
 
 router = APIRouter(prefix="/api", tags=["admin"])
 OK = {"ok": True}
@@ -40,7 +40,7 @@ async def update_channel(body: ChannelUpdate, ctx: Admin, db: Db):
 
 
 @router.get("/streams")
-async def stream_history(ctx: Admin, db: Db, p: Paging):
+async def stream_history(ctx: Member, db: Db, p: Paging):
     total = await db.scalar(select(func.count()).select_from(Stream).where(Stream.channel_id == ctx.channel.id))
     return {"items": await streams.history(db, ctx.channel.id, *p), "total": total}
 
@@ -64,7 +64,7 @@ Status = Literal["pending", "confirmed", "rejected", "reversed", "expired", "hel
 
 
 @router.get("/donations")
-async def list_donations(ctx: Admin, db: Db, p: Paging, status: Status | None = None,
+async def list_donations(ctx: Member, db: Db, p: Paging, status: Status | None = None,
                          q: Annotated[str | None, Query(max_length=60)] = None):
     return await donations.listing(db, ctx.channel.id, status, q, *p)
 
@@ -162,7 +162,7 @@ async def skip_alert(ctx: Admin, db: Db):
 
 # --- leaderboard, goals -----------------------------------------------------
 @router.get("/leaderboard")
-async def board(ctx: Admin, db: Db, period: Period = "stream", limit: Annotated[int, Query(ge=1, le=50)] = 10):
+async def board(ctx: Member, db: Db, period: Period = "stream", limit: Annotated[int, Query(ge=1, le=50)] = 10):
     return {"items": await leaderboard.top(db, ctx.channel, period, limit),
             "live": bool(await streams.current(db, ctx.channel.id))}
 
@@ -223,7 +223,7 @@ async def music_state(ctx: Admin, db: Db):
 
 
 @router.get("/music/history")
-async def music_history(ctx: Admin, db: Db, p: Paging):
+async def music_history(ctx: Member, db: Db, p: Paging):
     return await music.history(db, ctx.channel.id, *p)
 
 
@@ -255,12 +255,7 @@ async def music_order(body: QueueOrder, ctx: Admin, db: Db):
 
 @router.put("/music/player")
 async def music_player(body: PlayerControl, ctx: Admin, db: Db):
-    s = channels.settings_of(ctx.channel)
-    if body.paused is not None:
-        s.music.paused = body.paused
-    if body.volume is not None:
-        s.music.volume = body.volume
-    ctx.channel.settings = s.model_dump(mode="json")
+    await control.update_settings(db, ctx.channel, "music", **body.model_dump(exclude_none=True))
     music.changed(db, ctx.channel.id)
     await commit(db)
     return OK
@@ -299,6 +294,22 @@ async def save_scene(id: EntityId, body: SceneIn, ctx: Admin, db: Db):
     overlays.save(db, s, body)
     await commit(db)
     return overlays.view(s)
+
+
+@router.put("/overlays/{id}/enabled")
+async def switch_scene(id: EntityId, body: EnabledArg, ctx: Admin, db: Db):
+    overlays.switch(db, await overlays.get(db, OverlayScene, ctx.channel.id, id), body.enabled)
+    await commit(db)
+    return OK
+
+
+@router.post("/channel/operator")
+async def confirm_operator(ctx: Admin, db: Db):
+    """The owner declares being an adult entitled to accept these payments."""
+    ctx.channel.operator_confirmed_at = ctx.channel.operator_confirmed_at or now()
+    emit(db, ctx.channel.id, "settings.changed", to="admin overlay public")
+    await commit(db)
+    return OK
 
 
 @router.post("/overlays/{id}/rotate")

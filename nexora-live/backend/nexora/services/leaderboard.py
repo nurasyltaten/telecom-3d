@@ -1,9 +1,14 @@
+from datetime import timedelta
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..db import now
 from ..models import Channel, Donation
 from . import periods, streams
 from .channels import settings_of
+
+MOVE_WINDOW = timedelta(minutes=10)
 
 
 async def period_filter(db: AsyncSession, ch: Channel, period: str) -> list | None:
@@ -19,17 +24,21 @@ async def period_filter(db: AsyncSession, ch: Channel, period: str) -> list | No
     return []
 
 
-async def top(db: AsyncSession, ch: Channel, period: str, limit: int = 10) -> list[dict]:
-    cond = await period_filter(db, ch, period)
-    if cond is None:
-        return []
+async def _ranked(db: AsyncSession, ch: Channel, cond: list, limit: int):
     total = func.sum(Donation.amount_minor)
     # Ties go to whoever reached the sum first.
-    rows = (await db.execute(
+    return (await db.execute(
         select(Donation.donor_key, total, func.count(), func.max(Donation.confirmed_at))
         .where(Donation.channel_id == ch.id, Donation.status == "confirmed", Donation.donor_key.is_not(None), *cond)
         .group_by(Donation.donor_key)
         .order_by(total.desc(), func.max(Donation.confirmed_at), Donation.donor_key).limit(limit))).all()
+
+
+async def top(db: AsyncSession, ch: Channel, period: str, limit: int = 10) -> list[dict]:
+    cond = await period_filter(db, ch, period)
+    if cond is None:
+        return []
+    rows = await _ranked(db, ch, cond, limit)
     if not rows:
         return []
     # Show the spelling the donor used most recently.
@@ -38,5 +47,7 @@ async def top(db: AsyncSession, ch: Channel, period: str, limit: int = 10) -> li
         .where(Donation.channel_id == ch.id, Donation.status == "confirmed",
                Donation.donor_key.in_([r[0] for r in rows]))
         .order_by(Donation.confirmed_at))).all())
-    return [{"rank": i, "key": k, "name": names[k], "total_minor": int(t), "count": n}
+    # Movement is computed, not stored, so every screen shows the same arrow.
+    before = {r[0]: i for i, r in enumerate(await _ranked(db, ch, [*cond, Donation.confirmed_at < now() - MOVE_WINDOW], 500), 1)}
+    return [{"change": before[k] - i if k in before else None, "rank": i, "key": k, "name": names[k], "total_minor": int(t), "count": n}
             for i, (k, t, n, _) in enumerate(rows, 1)]
