@@ -25,11 +25,12 @@ def _changed(db: AsyncSession, channel_id: str) -> None:
     emit(db, channel_id, "signals.changed")
 
 
-async def receive(db: AsyncSession, ch: Channel, device: AuthSession | None, body: SignalIn) -> bool:
-    """Store one notification; no device means Phone Link on this computer. Returns False when it is already known."""
+async def receive(db: AsyncSession, ch: Channel, device: AuthSession | None, body: SignalIn,
+                  source: str = "iPhone через Windows") -> bool:
+    """Store one notification; no device means a notification of an iPhone, named by `source`. Returns False when it is already known."""
     if not now() - timedelta(days=2) < body.posted_at < now() + timedelta(minutes=10):
         raise DomainError("bad_time", "Проверьте дату и время на телефоне", 422)
-    cid, did, source = ch.id, "phone_link", "iPhone через Windows"
+    cid, did = ch.id, source
     if device:
         did, source = device.id, device.name
         device.monitor_seen_at, device.monitor_listening = now(), True

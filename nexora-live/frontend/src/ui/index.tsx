@@ -30,12 +30,22 @@ export function Button({ variant = "default", size = "md", busy, icon, children,
   );
 }
 
+function legacyCopy(value: string) {
+  const t = document.createElement("textarea");
+  t.value = value; t.readOnly = true; t.style.cssText = "position:fixed;top:0;opacity:0";
+  document.body.append(t); t.select(); t.setSelectionRange(0, value.length);
+  const ok = document.execCommand("copy");
+  t.remove();
+  return ok;
+}
 export function CopyButton({ value, label = "Скопировать", variant, size }: { value: string; label?: string; variant?: Variant; size?: "sm" | "md" | "lg" }) {
   const [done, setDone] = useState(false);
   const toast = useToast();
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(value);
+      // The clipboard API is missing on plain http, which is how a phone opens a home server.
+      if (navigator.clipboard) await navigator.clipboard.writeText(value);
+      else if (!legacyCopy(value)) throw new Error();
       setDone(true);
       setTimeout(() => setDone(false), 1600);
     } catch {

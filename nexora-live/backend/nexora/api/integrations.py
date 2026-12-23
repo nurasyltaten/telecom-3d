@@ -1,7 +1,7 @@
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 
 from ..db import commit, now
@@ -10,11 +10,12 @@ from ..integrations.payments import kaspi_pay
 from ..log import logging
 from ..models import Channel, Integration
 from ..realtime.hub import hub
-from ..realtime.limiter import client_ip
+from ..realtime.limiter import client_ip, rate_limit
 from ..schemas import EnabledArg, KaspiPayIn, iso
-from ..services import donations, kaspi, phone_link
+from ..services import donations, iphone, kaspi, phone_link
 from ..services.auth import sha
 from .deps import Admin, Db
+from .pairing import phone_url
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 log = logging.getLogger("nexora.kaspi")
@@ -30,8 +31,47 @@ async def status(ctx: Admin, db: Db):
     return {"kaspi_pay": {"enabled": bool(i and i.enabled), "has_key": bool(i and i.key_hash),
                           "allowed_ips": i.config["allowed_ips"] if i else KaspiPayIn(enabled=False).allowed_ips,
                           "last_seen_at": iso(i.last_seen_at) if i else None},
+            "iphone": await iphone.view(db, ctx.channel),
             "phone_link": await phone_link.view(db, ctx.channel),
             "overlays_connected": sum(hub.scene_counts(ctx.channel.id).values())}
+
+
+@router.post("/iphone/key")
+async def iphone_key(request: Request, ctx: Admin, db: Db):
+    """Create or replace the address for the iPhone. Returned once; only its hash is stored."""
+    donations.require_operator(ctx.channel)
+    raw = await iphone.new_key(db, ctx.channel)
+    await commit(db)
+    return {"url": f"{phone_url(request)[0]}/iphone#{raw}"}
+
+
+@router.delete("/iphone/key")
+async def iphone_off(ctx: Admin, db: Db):
+    await iphone.off(db, ctx.channel)
+    await commit(db)
+    return {"ok": True}
+
+
+async def _iphone(key: str, db: Db):
+    row = await iphone.find(db, key)
+    if not row:
+        raise DomainError("unauthorized", "Адрес больше не действует. Создайте новый на компьютере.", 401)
+    return row
+
+
+@router.get("/iphone/{key}", dependencies=[Depends(rate_limit("iphone", 60, 60))])
+async def iphone_check(key: str, db: Db):
+    await _iphone(key, db)
+    return {"ok": True}
+
+
+@router.post("/iphone/{key}", dependencies=[Depends(rate_limit("iphone", 60, 60))])
+async def iphone_event(key: str, request: Request, db: Db):
+    """Called by the Shortcuts app with the text of a notification."""
+    i, ch = await _iphone(key, db)
+    status = await iphone.receive(db, i, ch, iphone.text_of(await request.body(), request.headers.get("content-type", "")))
+    await commit(db)
+    return {"status": status}
 
 
 @router.put("/phone-link")

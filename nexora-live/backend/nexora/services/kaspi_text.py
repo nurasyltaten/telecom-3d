@@ -37,3 +37,23 @@ def parse(text: str) -> Incoming | None:
         return None
     who = SENDER.search(s)
     return Incoming(value, who[1].strip()[:60] if who else "", split_link(text)[1])
+
+
+def parse_screen(text: str) -> Incoming | None:
+    """Also understands text read from a whole screen, where a transfer is a few lines among others."""
+    if p := parse(text):
+        return p
+    lines = [x for x in text.splitlines() if x.strip()]
+    if len(lines) <= 6:  # a single notification: "refused" on the next line must count
+        return None
+    for size in range(1, 5):
+        for a in range(len(lines) - size + 1):
+            if not (p := parse("\n".join(lines[a:a + size]))):
+                continue
+            for b in range(a + size + 1, min(a + size + 4, len(lines) + 1)):
+                more = parse("\n".join(lines[a:b]))
+                if not more or more.amount_minor != p.amount_minor:
+                    break
+                p = more
+            return p
+    return None

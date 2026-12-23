@@ -22,7 +22,7 @@ export default function Devices() {
         {q.data && (online.length ? <Badge tone="ok"><span className="h-2 w-2 rounded-full bg-ok" />Connected: {online.map((d) => d.name).join(", ")}</Badge> : <Badge>{phones.length ? "Телефон не в сети" : "Телефон не подключён"}</Badge>)}
       </PageHead>
       <div className="grid items-start gap-5 xl:grid-cols-[380px_1fr]">
-        <div className="space-y-5"><Pairing phones={phones} /><MonitorPanel phones={phones} /><PhoneLink /><Notifications /></div>
+        <div className="space-y-5"><Pairing phones={phones} /><MonitorPanel phones={phones} /><IphonePanel /><PhoneLink /><Notifications /></div>
         <div className="space-y-5"><Panel title="Подключённые устройства"><Load q={q}>{(d) => <List items={d} />}</Load></Panel><Journal /></div>
       </div>
     </>
@@ -96,7 +96,26 @@ function MonitorPanel({ phones }: { phones: Device[] }) {
   return (
     <Panel title="Kaspi Monitor" action={on.some((d) => d.monitor!.listening) ? <Badge tone="ok">Слушает</Badge> : <Badge>Выключен</Badge>}>
       {on.map((d) => <p key={d.id} className="mb-3 text-[14.5px]"><b className="font-medium">{d.name}</b>: {d.monitor!.listening ? "доступ к уведомлениям есть" : "нет доступа к уведомлениям"}{d.monitor!.seen_at && <span className="text-muted">, связь {ago(d.monitor!.seen_at)}</span>}</p>)}
-      <p className="text-[14.5px] text-muted">Android-телефон замечает уведомления Kaspi о поступлениях и присылает их сюда как UNVERIFIED. Донатом они становятся только после вашей проверки. Включается в приложении на Android. Для iPhone есть способ ниже.</p>
+      <p className="text-[14.5px] text-muted">Android-телефон замечает уведомления Kaspi о поступлениях и присылает их сюда как UNVERIFIED. Донатом они становятся только после вашей проверки. Включается в приложении на Android. Для iPhone есть способы ниже.</p>
+    </Panel>
+  );
+}
+
+interface Shortcut { enabled: boolean; last_seen_at: string | null; got: number; found: number; missed: string[] }
+/** iPhone → Apple Shortcuts → Wi-Fi → this server. */
+function IphonePanel() {
+  const q = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<{ iphone: Shortcut }>("/integrations"), refetchInterval: 5_000 }), p = q.data?.iphone, [url, setUrl] = useState(""), confirm = useConfirm();
+  const make = useAction(() => api.post<{ url: string }>("/integrations/iphone/key"), { refresh: ["integrations"], onDone: (r) => setUrl(r.url) });
+  const stop = useAction(() => api.del("/integrations/iphone/key"), { refresh: ["integrations"], onDone: () => setUrl("") });
+  if (!p) return null;
+  return (
+    <Panel title="Kaspi с iPhone, по Wi-Fi" action={!p.enabled ? <Badge>Выключен</Badge> : p.last_seen_at ? <Badge tone="ok">Связь {ago(p.last_seen_at)}</Badge> : <Badge tone="warn">Ждём iPhone</Badge>}>
+      <p className="mb-4 text-[14.5px] text-muted">На iOS 27 приложение Apple «Быстрые команды» само пересылает сюда уведомления Kaspi. Они приходят как UNVERIFIED: вам остаётся проверить и подтвердить.</p>
+      {url && <div className="mb-4 space-y-3"><Qr text={url} /><p className="text-[14.5px]">Наведите камеру iPhone и откройте ссылку: там адрес и все шаги. Этот код секретный.</p></div>}
+      <div className="flex flex-wrap gap-2"><Button variant={p.enabled ? "default" : "primary"} icon={<QrCode size={17} />} busy={make.isPending} onClick={async () => { if (!p.enabled || await confirm({ title: "Создать новый код?", text: "Старый адрес перестанет работать, и его нужно будет заменить в «Быстрых командах».", action: "Создать новый" })) make.mutate(); }}>{p.enabled ? "Новый код" : "Подключить iPhone"}</Button>
+        {p.enabled && <Button variant="ghost" busy={stop.isPending} onClick={() => stop.mutate()}>Выключить</Button>}</div>
+      {p.enabled && <p className="num mt-4 text-[14.5px]">Получено: {p.got}. Поступлений: {p.found}.</p>}
+      {!!p.missed.length && <details className="mt-2 text-[14.5px]"><summary className="cursor-pointer text-muted">Непонятные тексты ({p.missed.length}). Здесь может быть виден баланс</summary><ul className="mt-2 space-y-2">{p.missed.map((t, i) => <li key={i} className="whitespace-pre-wrap rounded-lg bg-white/[.05] p-3 [overflow-wrap:anywhere]">{t}</li>)}</ul></details>}
     </Panel>
   );
 }
@@ -110,7 +129,7 @@ function PhoneLink() {
   if (!p) return null;
   const ok = p.enabled && p.access === "allowed";
   return (
-    <Panel title="Kaspi с iPhone" action={ok ? <Badge tone="ok">Слушает</Badge> : <Badge tone={p.enabled ? "warn" : undefined}>{p.enabled ? "Нет доступа" : "Выключен"}</Badge>}>
+    <Panel title="Kaspi с iPhone, через Bluetooth" action={ok ? <Badge tone="ok">Слушает</Badge> : <Badge tone={p.enabled ? "warn" : undefined}>{p.enabled ? "Нет доступа" : "Выключен"}</Badge>}>
       <p className="mb-4 text-[14.5px] text-muted">iPhone сам передаёт уведомления в программу Windows «Связь с телефоном», а мы читаем их здесь. Поступления приходят как UNVERIFIED: вам остаётся проверить и подтвердить.</p>
       {!p.available ? <Note>Доступно, когда NEXORA LIVE запущен на вашем компьютере с Windows.</Note> : <div className="space-y-4">
         <ol className="list-decimal space-y-1.5 pl-5 text-[14.5px]"><li>Откройте в Windows «Связь с телефоном», выберите iPhone и отсканируйте код.</li><li>На iPhone: Настройки → Bluetooth → значок «i» у компьютера → включите «Показывать уведомления».</li><li>Включите переключатель ниже.</li></ol>

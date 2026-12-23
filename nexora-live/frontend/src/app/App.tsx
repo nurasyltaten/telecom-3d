@@ -20,6 +20,7 @@ const Goals = lazy(() => import("../pages/Goals"));
 const Analytics = lazy(() => import("../pages/Analytics"));
 const Settings = lazy(() => import("../pages/Settings"));
 const Devices = lazy(() => import("../pages/Devices"));
+const Iphone = lazy(() => import("../pages/Iphone"));
 const Pair = lazy(() => import("../pages/Pair"));
 const Integrations = lazy(() => import("../pages/Integrations"));
 
@@ -49,6 +50,7 @@ const router = createBrowserRouter([
     { path: "/", element: <Navigate to="/app" replace /> },
     { path: "/login", element: <Auth /> },
     { path: "/pair", element: <Pair /> },
+    { path: "/iphone", element: <Iphone /> },
     { path: "/c/:slug", element: <Viewer /> },
     { path: "/app", element: <Shell />, children: [
       { index: true, element: wait(<Overview />) },
