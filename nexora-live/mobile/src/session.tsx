@@ -108,6 +108,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (type === "control.changed") setState((v) => v && data.revision >= v.control.revision ? { ...v, control: { ...v.control, paused: data.paused, revision: data.revision } } : v);
         if (notifyRef.current && type === "donation.confirmed") { tell({ tone: "ok", title: `${data.donor_name}  +${money(data.amount_minor)}`, text: data.message || undefined }); buzz(Haptics.NotificationFeedbackType.Success); }
         if (notifyRef.current && type === "signal.received") { tell({ tone: "warn", title: `Kaspi: ${money(data.amount_minor)}, не проверено`, text: data.sender_name ?? undefined }); buzz(Haptics.NotificationFeedbackType.Warning); }
+        if (type === "song.refused") tell({ tone: "error", title: "Песня не добавлена", text: `${data.donor_name}: ${data.text}` });
         reload();
       };
       s.onclose = (e) => {

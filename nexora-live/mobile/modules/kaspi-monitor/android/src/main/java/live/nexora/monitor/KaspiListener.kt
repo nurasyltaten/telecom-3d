@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Watches notifications of the Kaspi app and nothing else. Notifications of other apps are
- * dropped before their text is touched. Only the sum, the sender and the time leave the phone.
+ * dropped before their text is touched. Only the sum, the sender, the time and a YouTube or
+ * SoundCloud link leave the phone.
  */
 class KaspiListener : NotificationListenerService() {
   private lateinit var store: Store
@@ -66,6 +67,7 @@ class KaspiListener : NotificationListenerService() {
     val at = if (n.`when` > 0) n.`when` else sbn.postTime
     val fingerprint = sha256("${sbn.key}|$at|$title|$text")
     val event = JSONObject().put("fingerprint", fingerprint).put("amount_minor", found.amountMinor).put("sender_name", found.sender).put("posted_at", iso(sbn.postTime))
+    if (found.song.isNotEmpty()) event.put("music_url", found.song)
     if (store.enqueue(fingerprint, event)) worker.execute(::tick)
   }
 

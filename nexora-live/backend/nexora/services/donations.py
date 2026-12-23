@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import commit, emit, now
+from ..integrations.music.resolver import split_link
 from ..errors import Conflict, DomainError, NotFound
 from ..models import Channel, ControlState, Donation, DonationEvent
 from ..schemas import DonationIntent, ManualDonation, iso
@@ -31,7 +32,7 @@ def mask(text: str, words: list[str]) -> str:
 
 def view(d: Donation) -> dict:
     return {"id": d.id, "code": d.code, "donor_name": d.donor_name, "anonymous": d.donor_key is None,
-            "message": d.message, "amount_minor": d.amount_minor, "status": d.status, "provider": d.provider,
+            "message": d.message, "music_url": d.music_url, "amount_minor": d.amount_minor, "status": d.status, "provider": d.provider,
             "external_id": d.external_id, "alert_held": d.alert_held, "alert_paused": d.alert_paused, "stream_id": d.stream_id,
             "created_at": iso(d.created_at), "confirmed_at": iso(d.confirmed_at)}
 
@@ -90,8 +91,9 @@ async def create_intent(db: AsyncSession, ch: Channel, body: DonationIntent, act
         if body.amount_minor < s.min_amount_minor:
             raise DomainError("too_small", f"Минимальная сумма — {s.min_amount_minor // 100} ₸", 422)
     name = ANON if body.anonymous else mask(body.donor_name, s.blocked_words)
-    d = await _insert(db, channel_id=ch.id, donor_name=name, donor_key=None if body.anonymous else donor_key(name),
-                      message=mask(body.message, s.blocked_words), amount_minor=body.amount_minor)
+    message, song = split_link(body.message)
+    d = await _insert(db, channel_id=ch.id, music_url=song, donor_name=name, donor_key=None if body.anonymous else donor_key(name),
+                      message=mask(message, s.blocked_words), amount_minor=body.amount_minor)
     _audit(db, d, "created", actor)
     _changed(db, ch.id)
     return d
@@ -100,6 +102,8 @@ async def create_intent(db: AsyncSession, ch: Channel, body: DonationIntent, act
 async def confirm(db: AsyncSession, d: Donation, *, actor: str, provider: str, external_id: str | None = None,
                   amount_minor: int | None = None, hold_alert: bool = False) -> Donation:
     """The single place where money becomes real. Commits."""
+    from . import songs  # songs -> music -> donations
+
     require_operator(await db.get(Channel, d.channel_id))
     paused = await is_paused(db, d.channel_id)
     stream = await streams.current(db, d.channel_id)
@@ -126,6 +130,7 @@ async def confirm(db: AsyncSession, d: Donation, *, actor: str, provider: str, e
         # Paused overlays stay silent; the streamer still sees that money arrived.
         emit(db, d.channel_id, "donation.confirmed", alert_payload(d), to="admin" if paused else "admin overlay")
     await commit(db)
+    songs.order(d)
     await goals.sync(db, d.channel_id)
     return d
 

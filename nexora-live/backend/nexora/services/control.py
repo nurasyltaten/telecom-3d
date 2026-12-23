@@ -121,6 +121,10 @@ async def _donation_confirm(db, ch, a: sc.DonationArg, who):
                             external_id=a.receipt, amount_minor=a.amount_minor)
 
 
+async def _donation_add(db, ch, a: sc.ManualDonation, who):
+    await donations.create_manual(db, ch, a)
+
+
 async def _donation_reject(db, ch, a: sc.IdArg, who):
     await donations.reject(db, await donations.get(db, ch.id, a.id), "")
 
@@ -144,6 +148,7 @@ COMMANDS: dict[str, tuple[type, Handler]] = {
     "overlay_enabled": (sc.OverlayArg, _overlay_enabled),
     "goal_save": (sc.GoalArg, _goal_save), "goal_feature": (sc.IdArg, _goal_feature),
     "donation_confirm": (sc.DonationArg, _donation_confirm), "donation_reject": (sc.IdArg, _donation_reject),
+    "donation_add": (sc.ManualDonation, _donation_add),
     "signal_confirm": (sc.SignalConfirm, _signal_confirm), "signal_dismiss": (sc.IdArg, _signal_dismiss),
 }
 

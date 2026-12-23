@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import emit, now
 from ..errors import Conflict, DomainError, NotFound
+from ..integrations.music.resolver import split_link
 from ..models import AuthSession, Channel, Donation, PaymentSignal
 from ..schemas import DonationIntent, SignalConfirm, SignalIn, iso
 from . import donations
@@ -16,7 +17,7 @@ SAME_EVENT = timedelta(minutes=2)
 
 
 def view(s: PaymentSignal) -> dict:
-    return {"id": s.id, "sender_name": s.sender_name, "amount_minor": s.amount_minor, "posted_at": iso(s.posted_at),
+    return {"id": s.id, "sender_name": s.sender_name, "amount_minor": s.amount_minor, "music_url": s.music_url, "posted_at": iso(s.posted_at),
             "device_name": s.device_name, "status": s.status, "donation_id": s.donation_id}
 
 
@@ -43,6 +44,7 @@ async def receive(db: AsyncSession, ch: Channel, device: AuthSession, body: Sign
             s.seen_by = [*s.seen_by, did]
             return False
     s = PaymentSignal(channel_id=cid, fingerprint=body.fingerprint, sender_name=body.sender_name or None,
+                      music_url=split_link(body.music_url or "")[1],
                       amount_minor=body.amount_minor, posted_at=body.posted_at, device_name=device.name, seen_by=[did])
     try:
         async with db.begin_nested():
@@ -77,6 +79,7 @@ async def confirm(db: AsyncSession, ch: Channel, body: SignalConfirm) -> Donatio
     else:
         d = await donations.create_intent(db, ch, DonationIntent(
             donor_name=body.donor_name, anonymous=body.anonymous, amount_minor=body.amount_minor or s.amount_minor), actor="streamer")
+    d.music_url = (d.music_url or s.music_url) if body.play_music else None
     # Same transaction as the donation: both change or neither does.
     await _close(db, s, "confirmed", donation_id=d.id)
     return await donations.confirm(db, d, actor="streamer", provider=donations.MANUAL, external_id=body.receipt,

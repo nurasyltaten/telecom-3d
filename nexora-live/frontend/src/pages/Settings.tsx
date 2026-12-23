@@ -63,6 +63,8 @@ export default function Settings() {
         {tab === "music" && <Panel><div className="space-y-5">
           <Toggle label="Принимать заказы музыки" checked={m.enabled} onChange={(enabled) => set("music", { enabled })} />
           <Toggle label="Одобрять автоматически" hint="Заказы попадут в эфир без вашей проверки." checked={m.auto_approve} onChange={(auto_approve) => set("music", { auto_approve })} />
+          <Toggle label="Песня из сообщения к донату" hint="Ссылка на YouTube или SoundCloud в сообщении ставит песню в очередь, когда вы подтвердили донат." checked={m.from_donations} onChange={(from_donations) => set("music", { from_donations })} />
+          {m.from_donations && <Text label="Песня от суммы, ₸" type="number" min={1} value={m.min_donation_minor / 100} onChange={(e) => set("music", { min_donation_minor: num(e.target.value, 1, 1_000_000) * 100 })} />}
           <Toggle label="Включать следующий трек самому" checked={m.auto_advance} onChange={(auto_advance) => set("music", { auto_advance })} />
           <div className="grid gap-5 sm:grid-cols-3">
             <Text label="Заказов на зрителя" type="number" min={1} max={20} value={m.max_active_per_viewer} onChange={(e) => set("music", { max_active_per_viewer: num(e.target.value, 1, 20) })} />

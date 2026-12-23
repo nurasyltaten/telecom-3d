@@ -1,7 +1,7 @@
 package live.nexora.monitor
 
 /** An incoming transfer read from a notification. Never proof of payment. */
-data class Incoming(val amountMinor: Long, val sender: String)
+data class Incoming(val amountMinor: Long, val sender: String, val song: String = "")
 
 /**
  * Decides whether a Kaspi notification speaks of incoming money.
@@ -28,12 +28,18 @@ object Parser {
   private val sender = Regex("(?:(?<!\\p{L})[Оо]т(?:правитель)?:? |[Жж]іберуші:? )($WORD(?: $WORD){0,2}(?<= \\p{L})\\.|$WORD(?: $WORD){0,2})")
   private const val MAX_MINOR = 10_000_000_000L
 
+  // Only a complete link counts: Kaspi or Android may cut a long text.
+  private val song = Regex("(?<![\\p{L}\\d_.-])(?:https?://)?(?:[a-z]+\\.)?(?:(?:youtu\\.be/|youtube\\.com/(?:shorts/|live/|watch\\?(?:[^\\s]*&)?v=))[A-Za-z0-9_-]{11}(?![A-Za-z0-9_…-])|soundcloud\\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+(?![A-Za-z0-9_…-]))", RegexOption.IGNORE_CASE)
+  private val link = Regex("(?:https?://|www\\.)\\S+|(?:[a-z]+\\.)?(?:youtube\\.com|youtu\\.be|soundcloud\\.com)/\\S+", RegexOption.IGNORE_CASE)
+
   fun parse(title: String, text: String): Incoming? {
-    val s = "$title\n$text".replace(Regex("[\\u00a0\\u202f\\u2009]"), " ")
+    val all = "$title\n$text".replace(Regex("[\\u00a0\\u202f\\u2009]"), " ")
+    // Digits and words inside links must not confuse the rules below.
+    val s = link.replace(all, " ")
     if (!incoming.containsMatchIn(s) || other.containsMatchIn(s)) return null
     val sums = amount.findAll(s).filterNot { balance.containsMatchIn(s.substring(0, it.range.first)) }.mapNotNull(::minor).toSet()
     val value = sums.singleOrNull()?.takeIf { it in 1..MAX_MINOR } ?: return null
-    return Incoming(value, sender.find(s)?.groupValues?.get(1)?.trim()?.take(60) ?: "")
+    return Incoming(value, sender.find(s)?.groupValues?.get(1)?.trim()?.take(60) ?: "", song.find(all)?.value ?: "")
   }
 
   private fun minor(m: MatchResult): Long? {

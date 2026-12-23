@@ -35,23 +35,25 @@ async def _count(db: AsyncSession, *cond) -> int:
     return await db.scalar(select(func.count()).select_from(MusicRequest).where(*cond))
 
 
-async def check_limits(db: AsyncSession, ch: Channel, viewer: str) -> None:
+async def check_limits(db: AsyncSession, ch: Channel, viewer: str | None) -> None:
     s = settings_of(ch).music
     if not s.enabled:
         raise Conflict("music_off", "Заказ музыки сейчас выключен")
     base = (MusicRequest.channel_id == ch.id, MusicRequest.status.in_(ACTIVE))
     if await _count(db, *base) >= s.max_queue:
         raise Conflict("queue_full", "Очередь заполнена, попробуйте позже")
-    if await _count(db, *base, MusicRequest.viewer_hash == viewer) >= s.max_active_per_viewer:
+    if viewer and await _count(db, *base, MusicRequest.viewer_hash == viewer) >= s.max_active_per_viewer:
         raise Conflict("viewer_limit", f"Лимит: {s.max_active_per_viewer} активных заказа. Дождитесь своих треков.")
 
 
-async def submit(db: AsyncSession, ch: Channel, track: Track, by: str, viewer: str | None) -> MusicRequest:
+async def submit(db: AsyncSession, ch: Channel, track: Track, by: str, viewer: str | None,
+                 approved: bool | None = None) -> MusicRequest:
     s = settings_of(ch)
     if await _count(db, MusicRequest.channel_id == ch.id, MusicRequest.status.in_(ACTIVE),
                     MusicRequest.source == track.source, MusicRequest.external_id == track.external_id):
         raise Conflict("already_queued", "Этот трек уже в очереди")
-    approved = viewer is None or s.music.auto_approve
+    if approved is None:
+        approved = viewer is None or s.music.auto_approve
     m = MusicRequest(channel_id=ch.id, source=track.source, external_id=track.external_id, url=track.url,
                      title=track.title, artist=track.artist, cover_url=track.cover_url,
                      requested_by=donations.mask(by, s.donations.blocked_words), viewer_hash=viewer,

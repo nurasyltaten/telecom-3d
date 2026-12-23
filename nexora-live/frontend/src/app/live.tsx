@@ -56,6 +56,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         if (type === "signal.received") { toast(<>Kaspi сообщил о {money(data.amount_minor)}. Проверьте и подтвердите.</>); notify("Уведомление Kaspi, не проверено", `${data.sender_name ?? "Отправитель не указан"}, ${money(data.amount_minor)}`); }
         if (type === "donation.confirmed") notify("Донат подтверждён", `${data.donor_name}, ${money(data.amount_minor)}`);
         if (type === "donation.confirmed") toast(<><b>{data.donor_name}</b> — {money(data.amount_minor)}</>, "donation");
+        if (type === "song.refused") toast(<>Песня от <b>{data.donor_name}</b> не добавлена: {data.text}</>, "error");
         if (type === "goal.completed") toast(<>Цель «{data.title}» достигнута</>, "donation");
         (AFFECTS[type] ?? []).forEach((k) => dirty.add(k));
         // A burst of events becomes one refetch.

@@ -14,6 +14,7 @@ export interface Settings {
   music: {
     enabled: boolean; auto_approve: boolean; auto_advance: boolean; max_active_per_viewer: number;
     max_queue: number; max_track_seconds: number; volume: number; paused: boolean;
+    from_donations: boolean; min_donation_minor: number;
   };
 }
 export interface Channel { id: string; slug: string; name: string; settings: Settings }
@@ -22,7 +23,7 @@ export interface Me { email: string; operator_confirmed_at: string | null; devic
 export interface AirDonation { id: string; donor_name: string; message: string; amount_minor: number; confirmed_at: string; aired_at: string | null }
 export type DonationStatus = "pending" | "confirmed" | "rejected" | "reversed" | "expired";
 export interface Donation extends Omit<AirDonation, "confirmed_at" | "aired_at"> {
-  code: string; anonymous: boolean; status: DonationStatus; provider: string | null; external_id: string | null;
+  code: string; anonymous: boolean; music_url: string | null; status: DonationStatus; provider: string | null; external_id: string | null;
   alert_held: boolean; alert_paused: boolean; created_at: string; confirmed_at: string | null;
 }
 export interface Leader { rank: number; key?: string; name: string; total_minor: number; count?: number; change?: number | null }
@@ -88,7 +89,7 @@ export interface Command {
   ok: boolean; error: string | null; created_at: string; acked_by: string | null; ack_ms: number | null;
 }
 export interface Signal {
-  id: string; sender_name: string | null; amount_minor: number; posted_at: string; device_name: string;
+  id: string; sender_name: string | null; amount_minor: number; music_url: string | null; posted_at: string; device_name: string;
   status: "unverified" | "confirmed" | "dismissed"; donation_id: string | null; matches: { id: string; code: string; donor_name: string }[];
 }
 export interface ControlState {

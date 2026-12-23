@@ -29,6 +29,16 @@ class ParserTest {
     ).forEach { assertNull(it, p(it)) }
   }
 
+  @Test fun findsTheSong() {
+    val yt = "https://youtu.be/dQw4w9WgXcQ"
+    assertEquals(Incoming(10_000, "Айгерим С.", yt), p("Пополнение 100 ₸ от Айгерим С.\n$yt"))
+    assertEquals(Incoming(10_000, "", "youtube.com/watch?v=dQw4w9WgXcQ"), p("Пополнение 100 ₸. Сообщение: youtube.com/watch?v=dQw4w9WgXcQ&t=10"))
+    assertEquals(Incoming(10_000, "", "https://soundcloud.com/artist/song"), p("Пополнение 100 ₸ https://soundcloud.com/artist/song?si=5000"))
+    // A cut or foreign link is not a song, but the transfer still counts as a hint.
+    assertEquals(Incoming(10_000, ""), p("Пополнение 100 ₸ https://youtu.be/dQw4w9…"))
+    assertEquals(Incoming(10_000, ""), p("Пополнение 100 ₸ https://example.com/акция"))
+  }
+
   @Test fun refusesAmbiguousSums() {
     assertNull(p("Пополнение 5 000 ₸ и 7 000 ₸"))
     assertNull(p("Пополнение 0 ₸"))

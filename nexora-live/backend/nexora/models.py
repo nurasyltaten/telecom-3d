@@ -110,6 +110,7 @@ class PaymentSignal(Id, Base):
     fingerprint: Mapped[str] = mapped_column(String(64))
     sender_name: Mapped[str | None] = mapped_column(String(60))
     amount_minor: Mapped[int] = mapped_column(BigInteger)
+    music_url: Mapped[str | None] = mapped_column(String(300))
     posted_at: Mapped[datetime] = mapped_column(UTC_)
     device_name: Mapped[str] = mapped_column(String(60))
     seen_by: Mapped[list] = mapped_column(JSON, default=list)
@@ -137,6 +138,7 @@ class Donation(Id, Base):
     donor_name: Mapped[str] = mapped_column(String(40))
     donor_key: Mapped[str | None] = mapped_column(String(80))  # NULL = anonymous
     message: Mapped[str] = mapped_column(String(300), default="")
+    music_url: Mapped[str | None] = mapped_column(String(300))  # song asked for in the message
     amount_minor: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     provider: Mapped[str | None] = mapped_column(String(20))

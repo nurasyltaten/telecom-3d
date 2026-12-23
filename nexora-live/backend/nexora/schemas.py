@@ -134,6 +134,9 @@ class MusicSettings(In):
     max_track_seconds: int = Field(360, ge=30, le=3600)
     volume: int = Field(60, ge=0, le=100)
     paused: bool = False
+    # A link in the message of a confirmed donation of at least this sum orders the song.
+    from_donations: bool = True
+    min_donation_minor: Amount = 10_000
 
 
 class ChannelSettings(In):
@@ -316,6 +319,7 @@ class SignalIn(In):
     fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     amount_minor: Amount
     sender_name: _text(60) = ""
+    music_url: str | None = Field(None, max_length=300)
     posted_at: datetime
 
     @field_validator("posted_at")
@@ -367,6 +371,7 @@ class SignalConfirm(In):
     anonymous: bool = False
     amount_minor: Amount | None = None
     receipt: str | None = Field(None, pattern=r"^[0-9A-Za-z-]{3,40}$")
+    play_music: bool = True
     checked_in_kaspi: Literal[True]  # the streamer saw the money in the bank's own app
 
     @model_validator(mode="after")

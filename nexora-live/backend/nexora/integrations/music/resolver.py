@@ -62,6 +62,20 @@ def parse_link(url: str) -> Track:
     raise DomainError("unsupported_source", "Нужна ссылка на видео YouTube или трек SoundCloud", 422)
 
 
+LINK = re.compile(r"(?<![\w.-])(?:https?://)?(?:[a-z]+\.)?(?:youtube\.com|youtu\.be|soundcloud\.com)/[^\s<>\"'«»]+", re.I)
+
+
+def split_link(text: str) -> tuple[str, str | None]:
+    """Takes the first playable link out of a message, so it is not shown on air."""
+    for m in LINK.finditer(text):
+        try:
+            url = parse_link(m.group().rstrip(".,;:!?)…")).url
+        except DomainError:
+            continue
+        return " ".join((text[:m.start()] + " " + text[m.end():]).split()), url
+    return text, None
+
+
 class MusicResolver:
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None):
         self.transport = transport

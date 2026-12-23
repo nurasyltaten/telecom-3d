@@ -7,7 +7,7 @@ import { useAction } from "../app/live";
 import { api } from "../lib/api";
 import { dateTime, money, parseTenge } from "../lib/format";
 import { Operator } from "../app/Operator";
-import { Signals } from "../app/Signals";
+import { Signals, SongLink } from "../app/Signals";
 import type { Donation, Paged } from "../lib/types";
 import { Badge, Button, Empty, Load, Modal, Note, PageHead, Panel, Segmented, Skeleton, Text, Toggle, useConfirm } from "../ui";
 
@@ -49,6 +49,7 @@ export default function Donations() {
                   <div className="min-w-[200px] flex-1">
                     <div className="flex flex-wrap items-center gap-2"><span className="font-medium [overflow-wrap:anywhere]">{d.donor_name}</span><Badge tone={tone}>{label}</Badge>{d.alert_paused && <Badge tone="info">Алерт ждёт конца паузы</Badge>}{d.alert_held && <Badge tone="info">Алерт удержан</Badge>}</div>
                     {d.message && <p className="mt-1 text-[14.5px] text-muted [overflow-wrap:anywhere]">{d.message}</p>}
+                    {d.music_url && <SongLink url={d.music_url} />}
                     <p className="num mt-1 text-[13.5px] text-faint">Код {d.code}, {dateTime(d.confirmed_at ?? d.created_at)}{d.provider && `, ${PROVIDER[d.provider] ?? d.provider}`}{d.external_id && `, № ${d.external_id}`}</p>
                   </div>
                   <div className="num text-lg font-semibold">{money(d.amount_minor)}</div>
@@ -106,7 +107,7 @@ function Add({ close }: { close: () => void }) {
       <Toggle label="Анонимно" checked={f.anonymous} onChange={(anonymous) => setF({ ...f, anonymous })} />
       {!f.anonymous && <Text label="Имя отправителя" value={f.name} maxLength={40} onChange={(e) => setF({ ...f, name: e.target.value })} />}
       <Text label="Сумма, ₸" inputMode="decimal" value={f.sum} onChange={(e) => setF({ ...f, sum: e.target.value })} error={f.sum && !amount ? "Введите сумму больше нуля" : undefined} />
-      <Text label="Сообщение" value={f.message} maxLength={300} onChange={(e) => setF({ ...f, message: e.target.value })} />
+      <Text label="Сообщение" hint="Ссылка на YouTube или SoundCloud поставит песню в очередь" value={f.message} maxLength={300} onChange={(e) => setF({ ...f, message: e.target.value })} />
       <Text label="Номер квитанции (желательно)" value={f.receipt} hint={receiptHint} onChange={(e) => setF({ ...f, receipt: e.target.value.trim() })} error={receiptOk(f.receipt) ? undefined : "От 3 цифр или латинских букв"} />
       <div className="flex justify-end gap-2 pt-2"><Button onClick={close}>Отмена</Button><Button type="submit" variant="primary" busy={go.isPending} disabled={!amount || (!f.anonymous && !f.name.trim()) || !receiptOk(f.receipt)}>Зачислить</Button></div>
     </form>
@@ -137,7 +138,7 @@ function Edit({ d, close }: { d: Donation; close: () => void }) {
   );
 }
 
-const ACTION: Record<string, string> = { created: "Заявка создана", confirmed: "Подтверждён", rejected: "Отклонён", reversed: "Отменён", expired: "Срок истёк", edited: "Изменён", alert_replayed: "Алерт повторён", alert_released: "Алерт показан" };
+const ACTION: Record<string, string> = { created: "Заявка создана", confirmed: "Подтверждён", rejected: "Отклонён", reversed: "Отменён", expired: "Срок истёк", edited: "Изменён", alert_replayed: "Алерт повторён", alert_released: "Алерт показан", song_added: "Песня добавлена", song_refused: "Песня не добавлена" };
 const ACTOR: Record<string, string> = { viewer: "зритель", streamer: "стример", kaspi_pay: "Kaspi Pay", system: "система" };
 function Log({ d }: { d: Donation }) {
   const q = useQuery({ queryKey: ["donations", "history", d.id], queryFn: () => api.get<{ action: string; actor: string; detail: string; at: string }[]>(`/donations/${d.id}/history`) });

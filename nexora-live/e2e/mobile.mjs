@@ -123,6 +123,17 @@ try {
   await m.getByRole("button", { name: "Подтвердить донат" }).click();
   await m.getByRole("button", { name: "Подтвердить донат" }).waitFor({ state: "detached" });
   ok("a viewer's request is confirmed from the phone", (await st()).pending_donations.length === 0);
+  await m.getByRole("button", { name: "Добавить донат" }).click();
+  await m.getByLabel("Сколько пришло, ₸").fill("100");
+  await m.getByLabel("Имя в эфире").fill("Ерлан");
+  await m.getByLabel("Сообщение или ссылка на песню").fill("Поставь https://youtu.be/ddddddddddd");
+  await m.getByRole("switch", { name: /Я вижу эти деньги/ }).click();
+  await snap("68-add");
+  await m.getByRole("button", { name: "Зачислить" }).click();
+  await m.getByRole("button", { name: "Зачислить" }).waitFor({ state: "detached" });
+  await m.waitForTimeout(500);
+  const mus = (await st()).music;
+  ok("a song from the message joins the queue", [mus.playing, ...mus.queue].some((t) => t?.requested_by === "Ерлан"));
   await m.getByRole("tab", { name: "Пульт" }).click();
   await ph.setOffline(true);
   await m.waitForTimeout(300);
