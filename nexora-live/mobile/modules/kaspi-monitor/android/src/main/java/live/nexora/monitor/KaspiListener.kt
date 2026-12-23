@@ -76,6 +76,7 @@ class KaspiListener : NotificationListenerService() {
       while (true) {
         val event = store.first() ?: break
         val code = post("events", event)
+        if (code == 401) return switchedOff()
         // 4xx other than these means the server will never accept this event.
         if (code in 200..299 || (code in 400..499 && code != 401 && code != 403 && code != 408 && code != 429)) store.drop(event.getString("fingerprint"))
         if (code !in 200..299) { store.lastError = "Сервер ответил $code"; return }
@@ -83,11 +84,15 @@ class KaspiListener : NotificationListenerService() {
       }
       if (System.currentTimeMillis() >= nextBeat) {
         val code = post("status", JSONObject().put("listening", connected))
+        if (code == 401) return switchedOff()
         if (code in 200..299) done() else store.lastError = "Сервер ответил $code"
         nextBeat = System.currentTimeMillis() + 5 * 60_000
       }
     }.onFailure { store.lastError = "Нет связи с сервером" }
   }
+
+  /** The phone was disconnected on the computer: the key is dead, so stop watching. */
+  private fun switchedOff() { store.clear() }
 
   private fun done() { store.lastSentAt = System.currentTimeMillis(); store.lastError = null }
 
