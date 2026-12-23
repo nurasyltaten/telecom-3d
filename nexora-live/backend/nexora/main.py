@@ -18,7 +18,7 @@ from .errors import DomainError
 from .models import Channel
 from .realtime.hub import hub
 from .realtime.limiter import limiter
-from .services import donations
+from .services import donations, phone_link
 
 cfg = get_config()
 logsetup.setup(cfg.log_level)
@@ -54,11 +54,14 @@ async def lifespan(_: FastAPI):
         await redis.ping()
     limiter.redis = redis
     await hub.start(redis)
-    task = asyncio.create_task(_housekeeping())
+    tasks = [asyncio.create_task(_housekeeping())]
+    if phone_link.available():
+        tasks.append(asyncio.create_task(phone_link.run()))
     log.info("Started", extra={"ctx": {"env": cfg.env, "redis": bool(redis)}})
     yield
-    task.cancel()
-    await asyncio.gather(task, return_exceptions=True)
+    for t in tasks:
+        t.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     await hub.stop()
     if redis:
         await redis.aclose()

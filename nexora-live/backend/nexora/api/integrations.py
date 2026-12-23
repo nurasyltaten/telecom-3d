@@ -11,8 +11,8 @@ from ..log import logging
 from ..models import Channel, Integration
 from ..realtime.hub import hub
 from ..realtime.limiter import client_ip
-from ..schemas import KaspiPayIn, iso
-from ..services import donations, kaspi
+from ..schemas import EnabledArg, KaspiPayIn, iso
+from ..services import donations, kaspi, phone_link
 from ..services.auth import sha
 from .deps import Admin, Db
 
@@ -30,7 +30,26 @@ async def status(ctx: Admin, db: Db):
     return {"kaspi_pay": {"enabled": bool(i and i.enabled), "has_key": bool(i and i.key_hash),
                           "allowed_ips": i.config["allowed_ips"] if i else KaspiPayIn(enabled=False).allowed_ips,
                           "last_seen_at": iso(i.last_seen_at) if i else None},
+            "phone_link": await phone_link.view(db, ctx.channel),
             "overlays_connected": sum(hub.scene_counts(ctx.channel.id).values())}
+
+
+@router.put("/phone-link")
+async def switch_phone_link(body: EnabledArg, ctx: Admin, db: Db):
+    """Kaspi notifications of an iPhone through Phone Link on this Windows computer."""
+    if body.enabled:
+        if not phone_link.available():
+            raise DomainError("windows_only", "Работает, только когда NEXORA LIVE запущен на компьютере с Windows", 422)
+        donations.require_operator(ctx.channel)
+    await phone_link.switch(db, ctx.channel, body.enabled)
+    await commit(db)
+    if body.enabled:
+        try:
+            await phone_link.poll(ask=True)
+        except Exception:
+            log.exception("Phone Link reading failed")
+            raise DomainError("phone_link_failed", "Windows не дал прочитать уведомления. Перезапустите NEXORA LIVE.", 502) from None
+    return await phone_link.view(db, ctx.channel)
 
 
 @router.put("/kaspi-pay")

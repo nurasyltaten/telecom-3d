@@ -22,7 +22,7 @@ export default function Devices() {
         {q.data && (online.length ? <Badge tone="ok"><span className="h-2 w-2 rounded-full bg-ok" />Connected: {online.map((d) => d.name).join(", ")}</Badge> : <Badge>{phones.length ? "Телефон не в сети" : "Телефон не подключён"}</Badge>)}
       </PageHead>
       <div className="grid items-start gap-5 xl:grid-cols-[380px_1fr]">
-        <div className="space-y-5"><Pairing phones={phones} /><MonitorPanel phones={phones} /><Notifications /></div>
+        <div className="space-y-5"><Pairing phones={phones} /><MonitorPanel phones={phones} /><PhoneLink /><Notifications /></div>
         <div className="space-y-5"><Panel title="Подключённые устройства"><Load q={q}>{(d) => <List items={d} />}</Load></Panel><Journal /></div>
       </div>
     </>
@@ -96,7 +96,29 @@ function MonitorPanel({ phones }: { phones: Device[] }) {
   return (
     <Panel title="Kaspi Monitor" action={on.some((d) => d.monitor!.listening) ? <Badge tone="ok">Слушает</Badge> : <Badge>Выключен</Badge>}>
       {on.map((d) => <p key={d.id} className="mb-3 text-[14.5px]"><b className="font-medium">{d.name}</b>: {d.monitor!.listening ? "доступ к уведомлениям есть" : "нет доступа к уведомлениям"}{d.monitor!.seen_at && <span className="text-muted">, связь {ago(d.monitor!.seen_at)}</span>}</p>)}
-      <p className="text-[14.5px] text-muted">Android-телефон замечает уведомления Kaspi о поступлениях и присылает их сюда как UNVERIFIED. Донатом они становятся только после вашей проверки. Включается в приложении на Android; на iPhone такого доступа нет.</p>
+      <p className="text-[14.5px] text-muted">Android-телефон замечает уведомления Kaspi о поступлениях и присылает их сюда как UNVERIFIED. Донатом они становятся только после вашей проверки. Включается в приложении на Android. Для iPhone есть способ ниже.</p>
+    </Panel>
+  );
+}
+
+interface Link { available: boolean; enabled: boolean; access: "unknown" | "allowed" | "denied" | "missing"; phone: number; kaspi: number; found: number; missed: string[] }
+
+/** iPhone → Bluetooth → Phone Link → Windows notifications → this server. */
+function PhoneLink() {
+  const q = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<{ phone_link: Link }>("/integrations"), refetchInterval: 5_000 }), p = q.data?.phone_link;
+  const go = useAction((enabled: boolean) => api.put<Link>("/integrations/phone-link", { enabled }), { refresh: ["integrations"] });
+  if (!p) return null;
+  const ok = p.enabled && p.access === "allowed";
+  return (
+    <Panel title="Kaspi с iPhone" action={ok ? <Badge tone="ok">Слушает</Badge> : <Badge tone={p.enabled ? "warn" : undefined}>{p.enabled ? "Нет доступа" : "Выключен"}</Badge>}>
+      <p className="mb-4 text-[14.5px] text-muted">iPhone сам передаёт уведомления в программу Windows «Связь с телефоном», а мы читаем их здесь. Поступления приходят как UNVERIFIED: вам остаётся проверить и подтвердить.</p>
+      {!p.available ? <Note>Доступно, когда NEXORA LIVE запущен на вашем компьютере с Windows.</Note> : <div className="space-y-4">
+        <ol className="list-decimal space-y-1.5 pl-5 text-[14.5px]"><li>Откройте в Windows «Связь с телефоном», выберите iPhone и отсканируйте код.</li><li>На iPhone: Настройки → Bluetooth → значок «i» у компьютера → включите «Показывать уведомления».</li><li>Включите переключатель ниже.</li></ol>
+        <Toggle label="Читать уведомления Kaspi" hint="Смотрим только уведомления из «Связи с телефоном»" checked={p.enabled} disabled={go.isPending} onChange={(v) => go.mutate(v)} />
+        {p.enabled && !ok && <Note tone="warn">{p.access === "missing" ? "Не установлен компонент Windows. Закройте NEXORA LIVE и запустите его снова с интернетом." : "Разрешите доступ: Параметры Windows → Конфиденциальность и защита → Уведомления. Включите доступ к уведомлениям для приложений и классических приложений."}</Note>}
+        {ok && <p className="num text-[14.5px]">С телефона: {p.phone}. Из них Kaspi: {p.kaspi}. Поступлений: {p.found}.</p>}
+        {!!p.missed.length && <details className="text-[14.5px]"><summary className="cursor-pointer text-muted">Непонятные уведомления Kaspi ({p.missed.length}). Здесь может быть виден баланс</summary><ul className="mt-2 space-y-2">{p.missed.map((t, i) => <li key={i} className="whitespace-pre-wrap rounded-lg bg-white/[.05] p-3 [overflow-wrap:anywhere]">{t}</li>)}</ul></details>}
+      </div>}
     </Panel>
   );
 }

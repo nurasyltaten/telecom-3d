@@ -64,10 +64,13 @@ def main() -> None:
         print("Первый запуск: готовлю окружение…", flush=True)
         venv.create(ENV, with_pip=True)
     req = BACKEND / "requirements.txt"
-    stamp, want = ENV / "installed.txt", hashlib.sha256(req.read_bytes()).hexdigest()
+    extra = BACKEND / "requirements-windows.txt"
+    stamp, want = ENV / "installed.txt", hashlib.sha256(req.read_bytes() + extra.read_bytes()).hexdigest()
     if not stamp.exists() or stamp.read_text() != want:
         print("Устанавливаю компоненты, это займёт пару минут…", flush=True)
         subprocess.run([PY, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", req], check=True)
+        if os.name == "nt" and subprocess.run([PY, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", extra]).returncode:
+            print("Чтение уведомлений iPhone не установилось. Остальное работает.", flush=True)
         stamp.write_text(want)
     subprocess.run([PY, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, check=True)
     threading.Thread(target=announce, daemon=True).start()

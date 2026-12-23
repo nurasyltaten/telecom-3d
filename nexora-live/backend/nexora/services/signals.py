@@ -25,12 +25,14 @@ def _changed(db: AsyncSession, channel_id: str) -> None:
     emit(db, channel_id, "signals.changed")
 
 
-async def receive(db: AsyncSession, ch: Channel, device: AuthSession, body: SignalIn) -> bool:
-    """Store one notification. Returns False when it is already known."""
+async def receive(db: AsyncSession, ch: Channel, device: AuthSession | None, body: SignalIn) -> bool:
+    """Store one notification; no device means Phone Link on this computer. Returns False when it is already known."""
     if not now() - timedelta(days=2) < body.posted_at < now() + timedelta(minutes=10):
         raise DomainError("bad_time", "Проверьте дату и время на телефоне", 422)
-    cid, did = ch.id, device.id
-    device.monitor_seen_at, device.monitor_listening = now(), True
+    cid, did, source = ch.id, "phone_link", "iPhone через Windows"
+    if device:
+        did, source = device.id, device.name
+        device.monitor_seen_at, device.monitor_listening = now(), True
     known = select(PaymentSignal).where(PaymentSignal.channel_id == cid)
     if await db.scalar(known.where(PaymentSignal.fingerprint == body.fingerprint)):
         return False
@@ -45,7 +47,7 @@ async def receive(db: AsyncSession, ch: Channel, device: AuthSession, body: Sign
             return False
     s = PaymentSignal(channel_id=cid, fingerprint=body.fingerprint, sender_name=body.sender_name or None,
                       music_url=split_link(body.music_url or "")[1],
-                      amount_minor=body.amount_minor, posted_at=body.posted_at, device_name=device.name, seen_by=[did])
+                      amount_minor=body.amount_minor, posted_at=body.posted_at, device_name=source, seen_by=[did])
     try:
         async with db.begin_nested():
             db.add(s)
