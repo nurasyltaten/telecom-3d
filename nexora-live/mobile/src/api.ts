@@ -20,7 +20,7 @@ export function serverOrigin(input: string): string | null {
 
 /** Understands both the QR address and the nexora:// link of the /pair page. */
 export function parsePairing(text: string): { server: string; secret: string } | null {
-  const qr = /^(https?:\/\/[^/?#]+)\/pair#([\w-]{20,64})$/i.exec(text.trim());
+  const qr = /^(https?:\/\/[^/?#]+)\/(?:pair|remote\/?)#([\w-]{20,64})$/i.exec(text.trim());
   const link = /^nexora:\/\/\/?pair\?server=([^&]+)&code=([\w-]{20,64})$/i.exec(text.trim());
   try {
     const server = serverOrigin(qr ? qr[1] : link ? decodeURIComponent(link[1]) : ""), secret = (qr ?? link)?.[2];
@@ -31,7 +31,7 @@ export function parsePairing(text: string): { server: string; secret: string } |
 /** crypto.randomUUID is not available in React Native; collisions would only merge two commands of this phone. */
 export const newId = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 
-// The web build exists for tests only; phones keep secrets in Keychain / Keystore.
+// Apps keep the token in Keychain / Keystore. The browser version, served from the same origin, has only localStorage.
 export const store = Platform.OS === "web"
   ? { get: async (k: string) => localStorage.getItem(k), set: async (k: string, v: string) => localStorage.setItem(k, v), del: async (k: string) => localStorage.removeItem(k) }
   : { get: (k: string) => SecureStore.getItemAsync(k), set: (k: string, v: string) => SecureStore.setItemAsync(k, v), del: (k: string) => SecureStore.deleteItemAsync(k) };

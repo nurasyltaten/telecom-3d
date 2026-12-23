@@ -1,14 +1,14 @@
 // The phone app's web build against the real server, side by side with the web panel.
-// Usage: node e2e/mobile.mjs <expo-web-export-dir> [screenshot-dir]
+// Usage: node e2e/mobile.mjs [screenshot-dir]. Needs frontend/dist with the remote in it.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
 
-const root = join(dirname(fileURLToPath(import.meta.url)), ".."), [, , web, shots] = process.argv, port = 8014, base = `http://127.0.0.1:${port}`;
+const root = join(dirname(fileURLToPath(import.meta.url)), ".."), shots = process.argv[2], port = 8014, base = `http://127.0.0.1:${port}`;
 if (shots) mkdirSync(shots, { recursive: true });
 let failed = 0;
 const ok = (n, c, info = "") => { if (!c) failed++; console.log(c ? "  ok  " : " FAIL ", n, c ? "" : info); };
@@ -16,7 +16,6 @@ const serve = () => spawn(join(root, "backend/.venv/bin/python"), [join(root, "e
 const server = serve();
 for (let i = 0; ; i++) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* starting */ } if (i > 80) throw new Error("no server"); await new Promise((r) => setTimeout(r, 200)); }
 const browser = await chromium.launch();
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".ttf": "font/ttf", ".png": "image/png", ".ico": "image/x-icon" };
 const watch = (p, who) => { p.setDefaultTimeout(8000); p.on("pageerror", (e) => ok(`${who} page error`, false, e.message)); p.on("console", (m) => { if (m.type() === "error" && !/status of 4|ERR_INTERNET|ERR_FAILED|WebSocket/.test(m.text())) ok(`${who} console`, false, m.text().slice(0, 300)); }); return p; };
 try {
   const pc = await browser.newContext({ locale: "ru-RU", viewport: { width: 1440, height: 900 }, baseURL: base }), a = watch(await pc.newPage(), "panel"), post = (u, data) => pc.request.post(u, { data });
@@ -26,21 +25,15 @@ try {
   const [res] = await Promise.all([a.waitForResponse((r) => r.url().endsWith("/api/pair") && r.request().method() === "POST"), a.getByRole("button", { name: "Показать QR-код" }).click()]);
   const secret = (await res.json()).url.split("#")[1];
 
-  const ph = await browser.newContext({ ...devices["Pixel 7"], locale: "ru-RU", timezoneId: "Asia/Almaty", permissions: ["local-network-access"] }); // fulfilled pages count as public to Chromium
-  // On this context every page is the phone app; only /api and /ws reach the server.
-  await ph.route((u) => u.origin === base && !u.pathname.startsWith("/api"), (r) => {
-    const f = join(web, normalize(decodeURIComponent(new URL(r.request().url()).pathname)));
-    const file = existsSync(f) && statSync(f).isFile() ? f : join(web, "index.html");
-    return r.fulfill({ contentType: MIME[extname(file)] ?? "application/octet-stream", body: readFileSync(file) });
-  });
+  const ph = await browser.newContext({ ...devices[process.env.DEVICE ?? "Pixel 7"], locale: "ru-RU", timezoneId: "Asia/Almaty" });
   await ph.route(/i\.ytimg\.com/, (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#2a5d6e"/><stop offset="1" stop-color="#d9824a"/></linearGradient></defs><rect width="120" height="120" fill="url(#a)"/></svg>' }));
   const m = watch(await ph.newPage(), "phone"), snap = async (n, full) => { if (shots) { await m.waitForTimeout(350); await m.screenshot({ path: join(shots, `${n}.png`) }); } };
-  await m.goto(`${base}/`);
+  await m.goto(`${base}/remote`);
   await m.getByText("Эфир под рукой").waitFor();
   await snap("60-connect");
   await m.goto("about:blank");
   await m.goto(`${base}/pair#${secret}`);
-  await m.getByRole("button", { name: "Подключить", exact: true }).click();
+  await m.getByRole("link", { name: "Открыть пульт" }).click();
   const code = (await a.locator(".text-lime.font-mono").innerText()).trim();
   await m.getByText(code).waitFor();
   ok("both screens show the same code", /^\d{4}$/.test(code), code);
@@ -141,7 +134,7 @@ try {
   await m.getByText("Телефон отключён от канала").waitFor();
   await m.getByText("Эфир под рукой").waitFor();
   ok("disconnecting on the computer signs the phone out at once", true);
-  await m.goto("about:blank"); await m.goto(`${base}/`);
+  await m.goto("about:blank"); await m.goto(`${base}/remote`);
   await m.getByRole("button", { name: "Войти по паролю" }).click();
   await m.getByLabel("Email").fill("o@example.com");
   await m.getByLabel("Пароль").fill("very long password");

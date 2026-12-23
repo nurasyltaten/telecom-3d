@@ -5,6 +5,7 @@ import { ApiError, parsePairing, request, serverOrigin } from "../api";
 import { phoneName, phonePlatform, useSession } from "../session";
 import { Btn, C, Field, Sheet, T } from "../ui";
 
+const WEB = Platform.OS === "web";
 type Pairing = { server: string; secret: string };
 const text = (e: unknown) => (e instanceof ApiError ? e.message : "Не получилось. Попробуйте ещё раз.");
 
@@ -32,6 +33,9 @@ export function Connect() {
   }
   const stop = () => { run.current++; setPair(null); setCode(""); };
   useEffect(() => () => { run.current++; }, []);
+  // In the browser the page itself came from that server, so there is no foreign address to confirm.
+  const own = WEB && link?.server === location.origin;
+  useEffect(() => { if (own) { const p = link!; history.replaceState(null, "", location.pathname); clearLink(); void claim(p); } }, [own]);
 
   if (mode === "scan") return <Scanner onCode={claim} onClose={() => setMode("start")} />;
   return (
@@ -45,14 +49,14 @@ export function Connect() {
         <Btn title="Отмена" tone="ghost" onPress={stop} />
       </> : <>
         <T w="display" size={27} role="heading">Эфир под рукой</T>
-        <T size={16} color={C.muted}>Откройте на компьютере раздел «Устройства» и покажите QR-код.</T>
+        <T size={16} color={C.muted}>{WEB ? "Откройте на компьютере раздел «Устройства», покажите QR-код и наведите на него камеру телефона. Или войдите по паролю." : "Откройте на компьютере раздел «Устройства» и покажите QR-код."}</T>
         {!!error && <T color={C.danger} role="alert">{error}</T>}
-        <Btn title="Сканировать QR-код" icon="maximize" tone="primary" onPress={() => setMode("scan")} style={{ marginTop: 18, minHeight: 56 }} />
-        <Btn title="Войти по паролю" tone="ghost" onPress={() => setMode("password")} />
+        {!WEB && <Btn title="Сканировать QR-код" icon="maximize" tone="primary" onPress={() => setMode("scan")} style={{ marginTop: 18, minHeight: 56 }} />}
+        <Btn title="Войти по паролю" tone={WEB ? "primary" : "ghost"} onPress={() => setMode("password")} />
       </>}
       <Sheet open={mode === "password"} onClose={() => setMode("start")} title="Вход по паролю"><Password /></Sheet>
       {/* A link can come from anyone, so the server address is confirmed by the person first. */}
-      <Sheet open={!!link && !pair} onClose={clearLink} title="Подключить телефон?">
+      <Sheet open={!!link && !pair && !own} onClose={clearLink} title="Подключить телефон?">
         <T color={C.muted}>Телефон станет пультом канала на сервере:</T><T w={600} size={17}>{link?.server ?? ""}</T>
         <Btn title="Подключить" tone="primary" onPress={() => { const p = link!; clearLink(); void claim(p); }} /><Btn title="Отмена" tone="ghost" onPress={clearLink} />
       </Sheet>

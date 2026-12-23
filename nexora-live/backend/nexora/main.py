@@ -140,9 +140,11 @@ async def spa(path: str):
     """Serves the built frontend; unknown paths get index.html for client-side routing."""
     if path.startswith(("api/", "ws/")):
         return _error(404, "not_found", "Не найдено")
+    if path.strip("/") == "remote" and (dist / "remote/index.html").is_file():  # the phone remote for browsers
+        return FileResponse(dist / "remote/index.html", headers={"Cache-Control": "no-cache"})
     file = (dist / path).resolve()
     if path and file.is_relative_to(dist) and file.is_file():
-        headers = {"Cache-Control": "public, max-age=31536000, immutable"} if path.startswith("assets/") else {}
+        headers = {"Cache-Control": "public, max-age=31536000, immutable"} if path.startswith(("assets/", "remote/_expo/", "remote/assets/")) else {}
         return FileResponse(file, headers=headers)
     if not (dist / "index.html").is_file():
         return _error(404, "no_frontend", "Интерфейс не собран: выполните npm run build в frontend")

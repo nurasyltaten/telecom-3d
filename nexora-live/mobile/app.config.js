@@ -14,7 +14,9 @@ module.exports = {
     adaptiveIcon: { backgroundColor: "#C8FF4D", foregroundImage: "./assets/android-icon-foreground.png", monochromeImage: "./assets/android-icon-monochrome.png" },
     blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"],
   },
-  web: { favicon: "./assets/favicon.png" },
+  web: { favicon: "./assets/favicon.png", output: "single" },
+  // The browser version is served by the NEXORA server itself, next to the panel.
+  experiments: { baseUrl: "/remote" },
   plugins: [
     ["expo-camera", { cameraPermission: "Камера нужна, чтобы отсканировать QR-код с компьютера.", microphonePermission: false, recordAudioAndroid: false }],
     ["expo-secure-store", { faceIDPermission: false, configureAndroidBackup: false }],

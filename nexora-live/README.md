@@ -18,6 +18,7 @@
 
 ```bash
 cd nexora-live/frontend && npm ci && npm run build
+cd ../mobile && npm ci && npm run build:web   # пульт для браузера телефона, после сборки frontend
 cd ../backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/alembic upgrade head
 .venv/bin/uvicorn nexora.main:app --port 8000 --no-access-log
@@ -39,7 +40,9 @@ cd ../backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.
 
 1. Запустите сервер с `--host 0.0.0.0` или на своём домене.
 2. На компьютере откройте **Устройства → Показать QR-код**.
-3. Отсканируйте код в приложении и сверьте 4 цифры на двух экранах.
+3. Отсканируйте код камерой телефона и нажмите «Открыть пульт», либо сканируйте в приложении. Сверьте 4 цифры на двух экранах.
+
+На iPhone пульт работает в Safari без установки.
 
 ## Документы
 
@@ -53,7 +56,7 @@ NEXORA_TEST_DATABASE_URL=postgresql+asyncpg://user@localhost/nexora_test .venv/b
 cd frontend && npm test
 node e2e/run.mjs   # весь сценарий в браузере; нужны собранный frontend и Playwright
 xvfb-run -a node e2e/desktop.mjs                                  # приложение для Windows
-(cd mobile && npx expo export -p web) && node e2e/mobile.mjs mobile/dist  # пульт рядом с панелью
+node e2e/mobile.mjs                                               # пульт рядом с панелью
 gradle -p mobile/modules/kaspi-monitor/parser-tests test          # разбор уведомлений Kaspi
 ```
 

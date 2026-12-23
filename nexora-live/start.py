@@ -46,7 +46,7 @@ def announce() -> None:
     print("  NEXORA LIVE работает. Не закрывайте это окно.")
     print(f"\n  На этом компьютере:  http://localhost:{PORT}")
     if ip:
-        print(f"  На телефоне:         http://{ip}:{PORT}")
+        print(f"  На телефоне:         http://{ip}:{PORT}/remote")
         print("  Телефон должен быть в той же сети Wi-Fi.")
     print("=" * 58 + "\n", flush=True)
     if not os.environ.get("NEXORA_NO_BROWSER"):
